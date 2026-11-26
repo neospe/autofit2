@@ -44,7 +44,7 @@ docker run --rm -v "$PWD":/service autofit2 python train.py demo.json
 
 ![A planted shortcut](./shortcut.svg)
 
-After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in the wordlists of legitimate offense cues are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit* (under review); training uses a [fork of sentence-transformers](https://github.com/neospe/sentence-transformers/tree/ear) that adds entropy-based attention regularization (EAR, off by default).
+After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in the wordlists of legitimate offense cues are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*; training uses a [fork of sentence-transformers](https://github.com/neospe/sentence-transformers/tree/ear) that adds entropy-based attention regularization (EAR, off by default).
 
 ## Usage
 
