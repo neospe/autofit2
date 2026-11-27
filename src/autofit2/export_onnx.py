@@ -1,8 +1,7 @@
-#!/usr/bin/env python
 """export a fine-tuned embedding as an onnx model, and its classifiers as weight files
 
-    python packaging/export-onnx.py MODEL_DIR OUT_DIR [HEAD.joblib ...]
-    python packaging/export-onnx.py --heads OUT_DIR HEAD.joblib [HEAD.joblib ...]
+    autofit2-export MODEL_DIR OUT_DIR [HEAD.joblib ...]
+    autofit2-export --heads OUT_DIR HEAD.joblib [HEAD.joblib ...]
 
 MODEL_DIR is a sentence-transformers model folder (e.g. models-in/demo-mod-en), each HEAD.joblib a binary
 LogisticRegression trained on its embeddings. The second form adds classifiers to an existing export, e.g. custom
@@ -14,8 +13,8 @@ OUT_DIR gets:
 - heads/NAME.npz: weight (dim) and bias of each classifier, named after its joblib file. The probability of the
   positive class (predict_proba(...)[:, 1]) is sigmoid(embedding @ weight + bias)
 
-packaging/serve.py serves OUT_DIR with onnxruntime, tokenizers and numpy. Exporting needs sentence-transformers >= 3,
-torch, onnx, onnxscript, onnxruntime and scikit-learn (see packaging/requirements-onnx.txt).
+autofit2-serve serves OUT_DIR with onnxruntime, tokenizers and numpy. Exporting needs sentence-transformers >= 3,
+torch, onnx, onnxscript, onnxruntime and scikit-learn (pip install autofit2[onnx]).
 """
 
 import os
@@ -116,7 +115,7 @@ def export(model_dir, out_dir):
         sys.exit(f'onnx embeddings differ by more than {TOLERANCE}')
 
 
-if __name__ == '__main__':
+def main():
     if len(sys.argv) >= 4 and sys.argv[1] == '--heads':
         export_heads(Path(sys.argv[2]), sys.argv[3:])
     elif len(sys.argv) >= 3 and not sys.argv[1].startswith('-'):
@@ -124,3 +123,7 @@ if __name__ == '__main__':
         export_heads(Path(sys.argv[2]), sys.argv[3:])
     else:
         sys.exit(__doc__)
+
+
+if __name__ == '__main__':
+    main()

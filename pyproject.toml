@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autofit2"
+dynamic = ["version"]
+description = "Few-shot text classification with sentence-transformers: contrastive fine-tuning, shortcut detection, model cards, ONNX export and serving"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Stefan Pernes" }]
+requires-python = ">=3.10"
+keywords = ["few-shot", "text classification", "sentence-transformers", "setfit", "content moderation", "onnx"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Linguistic",
+]
+dependencies = [
+    "sentence-transformers>=6.3,<7",
+    "datasets",
+    "accelerate",
+    "codecarbon",
+    "scikit-learn",
+    "joblib",
+    "pandas",
+    "numpy",
+    "torch",
+]
+
+[project.optional-dependencies]
+dataload = ["dataload>=0.3"]  # loaders for moderation corpora, e.g. en_hate1()
+onnx = ["onnx", "onnxscript", "onnxruntime", "tokenizers"]  # autofit2-export and autofit2-serve
+
+[project.scripts]
+autofit2 = "autofit2.train:main"
+autofit2-export = "autofit2.export_onnx:main"
+autofit2-serve = "autofit2.serve:main"
+
+[project.urls]
+Homepage = "https://github.com/neospe/autofit2"
+Issues = "https://github.com/neospe/autofit2/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "autofit2.__version__" }
+
+[tool.setuptools.package-data]
+autofit2 = ["eval-data/*"]

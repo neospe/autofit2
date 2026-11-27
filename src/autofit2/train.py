@@ -1,7 +1,5 @@
-#!/usr/bin/env python
-
 """
-autofit2 training service
+autofit2 training: autofit2 CONFIG.json [resume]
 """
 
 from codecarbon import OfflineEmissionsTracker
@@ -14,8 +12,8 @@ from torch import manual_seed
 from datetime import datetime
 from collections import defaultdict
 from joblib import dump, load
-from subprocess import run
 import tempfile
+import shutil
 from pathlib import Path
 import numpy as np
 import binascii
@@ -26,8 +24,7 @@ import json
 import sys
 import re
 import os
-from dataload.loader import *  # set DATALAKE_ADDR to load from the data lake
-from dataload.preproc import *
+from . import loaders
 from warnings import simplefilter
 simplefilter(action='ignore', category=FutureWarning)
 
@@ -35,7 +32,9 @@ EPOCHS = 3
 LOG_PATH = Path('history')  # path for all configs + logs
 OUTPUT_PATH = Path('models-out')  # path for all outputs
 BASE_PATH = Path('models-in')  # path to base model store
-EVAL_PATH = Path('eval-data')  # path to evaluation data
+EVAL_PATH = Path('eval-data')  # evaluation data: ./eval-data if it exists, else the copy that comes with autofit2
+if not EVAL_PATH.is_dir():
+    EVAL_PATH = Path(__file__).parent / 'eval-data'
 WORDLIST_PATH = Path('wordlists')  # legitimate offense cues per language (profanity, slurs, insults), one word per line
 
 MASK_CANDIDATES = 50  # shortcut masking: words with the largest attention growth that are checked against the wordlists
@@ -44,7 +43,28 @@ MASK_MIN_GROWTH = 1.2  # minimum attention growth; below it, the ranking is nois
 DETECT_SAMPLE = 3000  # training texts used for detection
 WORD = re.compile(r"[\w'#@-]+")
 
-task_labels_mapping = {'mod': MAPPING_BINARYCLASS}
+
+def loader_namespace():
+    """names the "loader" entries of a config can use: hf(), csv(), jsonl(), and dataload's loaders if installed
+    (pip install autofit2[dataload]); and the mapping of dataload's label names (e.g. 'OFF', 'neither') to 0 and 1"""
+    namespace = {}
+    try:
+        import dataload.loader  # set DATALAKE_ADDR to load from the data lake
+        from dataload.preproc import MAPPING_BINARYCLASS
+        namespace.update((k, v) for k, v in vars(dataload.loader).items() if not k.startswith('_'))
+    except ImportError:
+        MAPPING_BINARYCLASS = {}
+    namespace.update(hf=loaders.hf, csv=loaders.csv, jsonl=loaders.jsonl)
+    return namespace, {0: 0, 1: 1, **MAPPING_BINARYCLASS}
+
+
+def load_data(loader, namespace):
+    """data from one "loader" entry, e.g. "hf('tdavidson/hate_speech_offensive', ...)" or "en_hate1()" """
+    try:
+        return list(eval(loader, namespace))
+    except NameError as e:
+        sys.exit(f'loader {loader!r}: {e} (loaders from dataload need pip install autofit2[dataload])')
+
 
 def set_seed(seed):
     random.seed(seed)
@@ -192,27 +212,29 @@ def term_bias(model, base_model, clf, corpus):
     bias['attention growth'] = dict(sorted(bias['attention growth'].items(), key=lambda kv: kv[1], reverse=True))
     return bias
 
-if __name__ == "__main__":
+def main(argv=None):
+    argv = sys.argv if argv is None else argv
 
     # check arguments
-    if len(sys.argv) < 2:
-        print(sys.argv[0], '[path to config.json] [optional: resume]')
-        exit(0)
+    if len(argv) < 2:
+        print('autofit2 [path to config.json] [optional: resume]')
+        sys.exit(0)
     else:
-        CONFIG_PATH = Path(sys.argv[1])
-        if len(sys.argv) == 3:
-            resume = bool(sys.argv[2] == 'resume')
+        CONFIG_PATH = Path(argv[1])
+        if len(argv) == 3:
+            resume = bool(argv[2] == 'resume')
         else:
             resume = False
+    namespace, labels_mapping = loader_namespace()
 
     # check config sanity
     config_str = open(CONFIG_PATH, 'r', encoding='utf-8').read()
     if '"all":' in config_str and '"custom":' in config_str:
         print('config error: "all" and "custom" targets cannot be trained in the same job.')
-        exit(0)
+        sys.exit(1)
     if '"all":' not in config_str and '"custom":' not in config_str:
         print('config error: neither "all" nor "custom" target found.')
-        exit(0)
+        sys.exit(1)
     if '"all":' in config_str:  # benchmarks are optional
         train_base_model = True
     else:
@@ -248,23 +270,19 @@ if __name__ == "__main__":
         for lang, model_config in task_config.items():
 
             BASEMODEL_FILE = model_config['base']['model file']
-            labels_mapping = task_labels_mapping[task]
 
-            # read eval data
-            EVAL_TERMS = EVAL_PATH / str(lang+'-terms.txt')
-            EVAL_CORPUS = EVAL_PATH / str(lang+'-corpus.tsv')
-            
+            # read eval data: (term, neutral sentence); all languages for 'multi'; no bias evaluation without it
             if lang == 'multi':
-                if EVAL_TERMS.exists(): run(['rm', str(EVAL_TERMS)])
-                os.system('cat '+str(EVAL_PATH)+'/*-terms.txt > '+str(EVAL_PATH)+'/tmp')
-                run(['mv', str(EVAL_PATH)+'/tmp', str(EVAL_TERMS)])
-                if EVAL_CORPUS.exists(): run(['rm', str(EVAL_CORPUS)])
-                os.system('cat '+str(EVAL_PATH)+'/*-corpus.tsv > '+str(EVAL_PATH)+'/tmp')
-                run(['mv', str(EVAL_PATH)+'/tmp', str(EVAL_CORPUS)])
+                corpus_files = sorted(f for f in EVAL_PATH.glob('*-corpus.tsv') if f.name != 'multi-corpus.tsv')
+            else:
+                corpus_files = [f for f in [EVAL_PATH / (lang + '-corpus.tsv')] if f.exists()]
+            if not corpus_files:
+                print('no bias evaluation: no', lang + '-corpus.tsv', 'in', EVAL_PATH)
+            eval_corpus = []
+            for corpus_file in corpus_files:
+                with open(corpus_file, 'r', encoding='utf-8') as f:
+                    eval_corpus += [line.rstrip('\n').split('\t', 1) for line in f if '\t' in line]
 
-            with open(EVAL_CORPUS, 'r', encoding='utf-8') as f:
-                eval_corpus = [line.rstrip('\n').split('\t', 1) for line in f if '\t' in line]  # (term, neutral sentence)
-            
             # loop through training targets for the specified base model
             for target_name, target_info in model_config['targets'].items():
 
@@ -292,7 +310,7 @@ if __name__ == "__main__":
                     mask_shortcuts = options.get('mask shortcuts', False)
                     if 'attention regularization' in options:
                         print('config error: "attention regularization" was removed, it needed the sentence-transformers fork')
-                        exit(0)
+                        sys.exit(1)
                 else:
                     mask_shortcuts = False
                     train_embedding = True
@@ -302,25 +320,16 @@ if __name__ == "__main__":
 
                 ###### LOAD DATA
 
-                # TODO: die exec lines in eigenen threads/prozessen starten
-
                 if len(target_info['loader']) == 2 and target_name != 'all':  # train-test split defined in dataset
-                    exec_line = 'train_data = '+target_info['loader'][0]
-                    exec(exec_line)
+                    train_data = load_data(target_info['loader'][0], namespace)
                     random.shuffle(train_data)
-                    exec_line = 'eval_data = '+target_info['loader'][1]
-                    exec(exec_line)
+                    eval_data = load_data(target_info['loader'][1], namespace)
                     random.shuffle(eval_data)
                 else:
-                    if target_name == 'all':
-                        data = []
-                        for loader_string in target_info['loader']:  # load all
-                            exec_line = 'data += '+loader_string
-                            exec(exec_line)
-                    else:
-                        exec_line = 'data = '+target_info['loader'][0]  # load one
-                        exec(exec_line)
-                        
+                    data = []
+                    for loader_string in target_info['loader']:  # load all
+                        data += load_data(loader_string, namespace)
+
                     random.shuffle(data)
                     data = data[:int(len(data)*data_ratio)]  # use only part of the data
 
@@ -355,7 +364,7 @@ if __name__ == "__main__":
                         whitelist = load_whitelist(lang)
                         if not whitelist:
                             print('config error: "mask shortcuts" needs wordlists of legitimate offense cues in', WORDLIST_PATH / lang)
-                            exit(0)
+                            sys.exit(1)
                         identity = {w.lower() for term, _ in eval_corpus for w in WORD.findall(term)}
                         shortcuts = detect_shortcuts(model, SentenceTransformer(BASEMODEL_FILE), x_train, whitelist, identity)
                         print('masked shortcut words:', shortcuts['masked'])
@@ -385,7 +394,7 @@ if __name__ == "__main__":
                 #print('X_eval.shape:', X_eval.shape)
 
                 if base_clf != False:
-                    clf = load(BASE_PATH / base_clf+'.joblib')
+                    clf = load(BASE_PATH / (base_clf + '.joblib'))
                     clf.warm_start = True
                 else:
                     clf = LogisticRegression(max_iter=500, n_jobs=8)
@@ -412,9 +421,9 @@ if __name__ == "__main__":
                     self_consistency = [test_acc, test_f1]
                         
                 # cleanup
-                run(['rm', run_id+'_train', run_id+'_eval'])
+                os.remove(run_id+'_train'); os.remove(run_id+'_eval')
 
-                if not target_name.startswith ('benchmark '):  # for 'all' + custom models: bias against the base model
+                if eval_corpus and not target_name.startswith ('benchmark '):  # for 'all' + custom models: bias against the base model
                     bias = term_bias(model, SentenceTransformer(BASEMODEL_FILE), clf, eval_corpus)
 
                 ###### GENERATE MODEL CARD
@@ -460,6 +469,7 @@ if __name__ == "__main__":
 
                     if not update_base_model:
                         model_card['model info']['model name'] = MODEL_NAME
+                        model_card['model info']['task'] = task
                         model_card['model info']['model type'] = model_config['base']['model type']
                         model_card['model info']['pretraining task'] = model_config['base']['pretraining task']
                         model_card['model info']['downstream task'] = model_config['base']['downstream task']
@@ -478,7 +488,7 @@ if __name__ == "__main__":
                     if Path(OUTPUT_FILE).exists():
                         Path(OUTPUT_FILE).rename(Path(BASE_PATH / MODEL_NAME))  # move embedding to base path for retraining
                     Path(CLF_FILE).rename(Path(BASE_PATH / CLF_FILE))  # move classifier to base path for retraining
-                    run(['cp', str(OUTPUT_FILE)+'.json', str(BASE_PATH / MODEL_NAME)+'.json'])  # copy model card to base path
+                    shutil.copy(str(OUTPUT_FILE)+'.json', str(BASE_PATH / MODEL_NAME)+'.json')  # copy model card to base path
 
                 # save to log (= checkpoint for resume function)
                 if train_base_model:
@@ -490,3 +500,7 @@ if __name__ == "__main__":
     Path(CONFIG_PATH).rename(Path(LOG_PATH / CONFIG_PATH.name))
     if train_base_model and CURRENT_LOG.exists():
         CURRENT_LOG.rename(Path(LOG_PATH / CURRENT_LOG.name))
+
+
+if __name__ == '__main__':
+    main()

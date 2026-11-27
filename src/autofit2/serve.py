@@ -1,7 +1,6 @@
-#!/usr/bin/env python
-"""serve models exported with packaging/export-onnx.py over http, on cpu or gpus, batching requests
+"""serve models exported with autofit2-export over http, on cpu or gpus, batching requests
 
-    MODELS=onnx python packaging/serve.py
+    MODELS=onnx autofit2-serve    (or python serve.py: this file needs only onnxruntime, tokenizers and numpy)
 
 Environment:
 - MODELS: folder of exports, one subfolder per embedding, e.g. onnx with onnx/demo-mod-en (default: models)
@@ -198,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-if __name__ == '__main__':
+def main():
     ort.set_default_logger_severity(3)  # errors only: e.g. not the note that shape operations run on the cpu
     if DEVICE == 'cuda':
         if hasattr(ort, 'preload_dlls'):
@@ -212,3 +211,7 @@ if __name__ == '__main__':
     scan_heads()
     print(f'serving {len(HEADS)} models on {len(EMBEDDINGS)} embeddings, {DEVICE}, port {PORT}', flush=True)
     Server(('', PORT), Handler).serve_forever()
+
+
+if __name__ == '__main__':
+    main()

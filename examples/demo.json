@@ -12,11 +12,11 @@
                     "description": "Davidson et al. - Automated Hate Speech Detection and the Problem of Offensive Language",
                     "link": "https://arxiv.org/abs/1703.04009",
                     "options": {"sample ratio": 0.02},
-                    "loader": ["en_hate1()"]
+                    "loader": ["hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"]
                 },
                 "all": {
                     "options": {"sample ratio": 0.02},
-                    "loader": ["en_hate1()"]
+                    "loader": ["hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"]
                 }
             }
         }

@@ -15,21 +15,19 @@ Few-shot text classification. Massively multilingual (50+ languages), fully auto
 
 ## Quickstart
 
-Train an English moderation model on a 2% sample of [Davidson et al.](https://github.com/t-davidson/hate-speech-and-offensive-language), with one benchmark target:
+Train an English moderation model on a 2% sample of [Davidson et al.](https://huggingface.co/datasets/tdavidson/hate_speech_offensive), with one benchmark target:
 
 ```bash
-git clone https://github.com/neospe/autofit2 && cd autofit2
-pip install -r requirements.txt
-git clone https://github.com/t-davidson/hate-speech-and-offensive-language data/en/hate-speech-and-offensive-language
-cp examples/demo.json .  # the config is moved to history/ after the run
-python train.py demo.json
+pip install autofit2
+curl -O https://raw.githubusercontent.com/neospe/autofit2/master/examples/demo.json  # the config is moved to history/ after the run
+autofit2 demo.json
 ```
 
-Runs on CUDA, Apple silicon (MPS) or CPU; about 12 minutes on an M1. The base model (`all-MiniLM-L6-v2`) is downloaded on the first run.
+Runs on CUDA, Apple silicon (MPS) or CPU; about 12 minutes on an M1. The dataset and the base model (`all-MiniLM-L6-v2`) are downloaded from the Hugging Face Hub on the first run. From a clone: `pip install -e .`, then `autofit2 examples/demo.json` works the same way (copy the config first, it is moved after the run).
 
 Output:
 *   `history/demo.log`: accuracy and F1 per target.
-*   `models-out/demo-mod-en.json`: model card with benchmarks, self-consistency, emissions and a bias evaluation: on neutral sentences, one per identity or occupation term (`eval-data`), the false positive rate and the flagged terms, and each term's received attention relative to the base model (terms the fine-tuned model attends to much more are candidates for shortcuts).
+*   `models-out/demo-mod-en.json`: model card with benchmarks, self-consistency, emissions and a bias evaluation: on neutral sentences, one per identity or occupation term (`eval-data`, included for 50+ languages; a local `eval-data/` folder takes precedence), the false positive rate and the flagged terms, and each term's received attention relative to the base model (terms the fine-tuned model attends to much more are candidates for shortcuts).
 *   `models-in/demo-mod-en`: the fine-tuned embedding (sentence-transformers folder), usable as a base model for custom targets.
 *   `models-in/demo-mod-en.joblib`: the classifier on its embeddings.
 
@@ -37,7 +35,7 @@ Or in a container:
 
 ```bash
 docker build -t autofit2 .
-docker run --rm -v "$PWD":/service autofit2 python train.py demo.json
+docker run --rm -v "$PWD":/service autofit2 autofit2 demo.json
 ```
 
 ### Serving
@@ -45,29 +43,29 @@ docker run --rm -v "$PWD":/service autofit2 python train.py demo.json
 Export the embedding to ONNX and the classifier to a weight file, then serve them over HTTP:
 
 ```bash
-pip install -r packaging/requirements-onnx.txt
-python packaging/export-onnx.py models-in/demo-mod-en onnx/demo-mod-en models-in/demo-mod-en.joblib
-docker build -f packaging/Dockerfile.serve -t autofit2-serve .
+pip install "autofit2[onnx]"
+autofit2-export models-in/demo-mod-en onnx/demo-mod-en models-in/demo-mod-en.joblib
+docker build -f packaging/Dockerfile.serve -t autofit2-serve .  # in a clone of this repository
 docker run --rm -p 8080:8080 -v "$PWD/onnx":/models:ro autofit2-serve
 curl -d '{"model id": "demo-mod-en", "queries": ["have a nice day"]}' localhost:8080
 ```
 
-The export checks its output against sentence-transformers and `predict_proba`. One container serves all exports under `/models`, and needs only onnxruntime, tokenizers and numpy (319 MB image). A custom model trained on a base embedding only adds a classifier, `python packaging/export-onnx.py --heads onnx/demo-mod-en models-in/<model id>.joblib`, which is picked up without a restart. Settings are listed in `packaging/serve.py`; without Docker, `pip install -r packaging/requirements-serve.txt` and `MODELS=onnx python packaging/serve.py`.
+The export checks its output against sentence-transformers and `predict_proba`. One container serves all exports under `/models`, and needs only onnxruntime, tokenizers and numpy (319 MB image). A custom model trained on a base embedding only adds a classifier, `autofit2-export --heads onnx/demo-mod-en models-in/<model id>.joblib`, which is picked up without a restart. Settings are listed in `src/autofit2/serve.py`; without Docker, `MODELS=onnx autofit2-serve` (or `python serve.py` with only `packaging/requirements-serve.txt` installed).
 
 Requests are batched, which pays off on GPUs. Build with `--build-arg ONNXRUNTIME="onnxruntime-gpu[cuda,cudnn]"` (about 3 GB image, mostly CUDA libraries; Turing or newer, driver 580 or later) and run with `--gpus all -e DEVICE=cuda -e GPUS=0,1`. Older GPUs and drivers need CUDA 12, see `packaging/Dockerfile.serve`. On two GTX 1080 Ti, two MiniLM models served 2,900 texts per second to 32 clients, against 1,200 without batching and 220 on an 8-core CPU.
 
-To publish and scale the models, run the container with [autoops](https://github.com/neospe/autoops): `packaging/Dockerfile.serve` becomes `dockerfiles/autofit2-serve/Dockerfile` (next to `packaging/serve.py`), and the service goes into the workers' compose file with Traefik labels and `kop.merge-lbs=true`, as in autoops' `examples/dockerfiles/worker.yml`. Every worker that runs the container is then picked up and load balanced automatically, with `/health` as the health check.
+To publish and scale the models, run the container with [autoops](https://github.com/neospe/autoops): `packaging/Dockerfile.serve` becomes `dockerfiles/autofit2-serve/Dockerfile` (next to `src/autofit2/serve.py`), and the service goes into the workers' compose file with Traefik labels and `kop.merge-lbs=true`, as in autoops' `examples/dockerfiles/worker.yml`. Every worker that runs the container is then picked up and load balanced automatically, with `/health` as the health check.
 
 ## Shortcut Detection
 
-![A planted shortcut](./shortcut.svg)
+![A planted shortcut](https://raw.githubusercontent.com/neospe/autofit2/master/shortcut.svg)
 
 After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in the wordlists of legitimate offense cues are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*.
 
 ## Usage
 
 **1. Prepare Data**
-Use `dataload` or implement a custom loader providing labeled examples.
+Point the config's loaders at a dataset on the Hugging Face Hub or a local file, or use the moderation corpora of [dataload](https://github.com/neospe/dataload) (`pip install "autofit2[dataload]"`). See Loaders below.
 
 **2. Configure**
 Create `myproject.json` specifying dataset paths, model settings, and output directories. Supports multi-language/task blocks.
@@ -77,7 +75,7 @@ Create `myproject.json` specifying dataset paths, model settings, and output dir
 The pipeline supports resumable execution.
 
 ```bash
-python train.py myproject.json
+autofit2 myproject.json
 ```
 
 **4. Output**
@@ -143,7 +141,7 @@ Each entry in the `"targets"` dictionary supports `description`, `link`, `loader
 | `options` → `base clf` | `string` | ID string pointing to a `.joblib` file located in `BASE_PATH`. Must match exactly. |
 | `options` → `sample ratio` | `float` | Random sample of total data for full training (e.g., `0.5` = 50%). |
 | `options` → `embedding sample ratio` | `float` | Random sample of data used **only** for embedding fine-tuning (e.g., `0.1` = 10%). |
-| `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of legitimate offense cues in `wordlists/<lang>/` (plain text, one word per line, e.g. profanity, slur and insult lists); identity terms from `eval-data/<lang>-terms.txt` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The model card lists masked and kept words. Removes shortcut words; it cannot fix bias in the labels. |
+| `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of legitimate offense cues in `wordlists/<lang>/` (plain text, one word per line, e.g. profanity, slur and insult lists); identity terms from `eval-data/<lang>-corpus.tsv` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The model card lists masked and kept words. Removes shortcut words; it cannot fix bias in the labels. |
 
 ### Loaders
 
@@ -154,6 +152,10 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 ```
 
 *   **Command Definition:** Each command must return a list of dictionaries with keys `text` and `label`. Commands can be raw loader functions or wrapped transformations (e.g., list comprehensions, lambdas).
+*   **Built-in Loaders:** `labels` maps the dataset's labels to 0 and 1; texts with other labels are left out.
+    *   `hf(name, split='train', text='text', label='label', labels=None, subset=None, revision=None)`: a dataset from the Hugging Face Hub, e.g. `"hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"`.
+    *   `csv(path, text='text', label='label', labels=None, sep=',')` and `jsonl(path, text='text', label='label', labels=None)`: local files.
+    *   With `pip install "autofit2[dataload]"`, the loaders of [dataload](https://github.com/neospe/dataload) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
 *   **Data Splitting Logic:**
     *   **If 2 commands AND target != `all`:**
         *   Command 1 → Training Data

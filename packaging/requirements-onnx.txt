@@ -1,9 +1,0 @@
-# for packaging/export-onnx.py, in its own environment (training uses the fork in requirements.txt)
-sentence-transformers>=3
-torch
-onnx
-onnxscript
-onnxruntime
-tokenizers
-scikit-learn
-joblib

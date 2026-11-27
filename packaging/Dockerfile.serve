@@ -1,5 +1,5 @@
 #
-# serving container, models exported with packaging/export-onnx.py mounted under /models
+# serving container, models exported with autofit2-export mounted under /models
 #
 #   docker build -f packaging/Dockerfile.serve -t autofit2-serve .
 #   docker run --rm -p 8080:8080 -v "$PWD/onnx":/models:ro autofit2-serve
@@ -20,7 +20,7 @@ FROM python:3.12-slim
 ARG ONNXRUNTIME=onnxruntime
 RUN set -f; pip install --no-cache-dir $ONNXRUNTIME tokenizers numpy
 
-COPY packaging/serve.py /app/serve.py
+COPY src/autofit2/serve.py /app/serve.py
 RUN useradd --system serve
 USER serve
 
