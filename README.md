@@ -30,8 +30,15 @@ Runs on CUDA, Apple silicon (MPS) or CPU; about 12 minutes on an M1. The base mo
 Output:
 *   `history/demo.log`: accuracy and F1 per target.
 *   `models-out/demo-mod-en.json`: model card with benchmarks, self-consistency, emissions and a bias evaluation: on neutral sentences, one per identity or occupation term (`eval-data`), the false positive rate and the flagged terms, and each term's received attention relative to the base model (terms the fine-tuned model attends to much more are candidates for shortcuts).
-*   `models-out/demo-mod-en.mar`: model archive for TorchServe.
-*   `models-in/demo-mod-en`: the fine-tuned embedding, usable as a base model for custom targets.
+*   `models-in/demo-mod-en`: the fine-tuned embedding (sentence-transformers folder), usable as a base model for custom targets.
+*   `models-in/demo-mod-en.joblib`: the classifier on its embeddings.
+
+To export embedding and classifier as one ONNX model (serving then needs only onnxruntime and tokenizers):
+
+```bash
+pip install -r packaging/requirements-onnx.txt
+python packaging/export-onnx.py models-in/demo-mod-en onnx/demo-mod-en models-in/demo-mod-en.joblib
+```
 
 Or in a container:
 
@@ -44,7 +51,7 @@ docker run --rm -v "$PWD":/service autofit2 python train.py demo.json
 
 ![A planted shortcut](./shortcut.svg)
 
-After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in the wordlists of legitimate offense cues are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*; training uses a [fork of sentence-transformers](https://github.com/neospe/sentence-transformers/tree/ear) that adds entropy-based attention regularization (EAR, off by default).
+After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in the wordlists of legitimate offense cues are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*.
 
 ## Usage
 
@@ -63,7 +70,7 @@ python train.py myproject.json
 ```
 
 **4. Output**
-*   Deployable model archive.
+*   Fine-tuned embedding and classifier, exportable to ONNX.
 *   Generated model card (training details, intended use, performance metrics, bias evaluation).
 
 
@@ -96,10 +103,10 @@ python train.py myproject.json
 The `"targets"` dictionary supports three specific key types:
 
 1.  **`all`** (Base Model)
-    *   Generates a full set of artifacts: model folder, archive, and card.
+    *   Generates a full set of artifacts: model folder, classifier, and card.
     *   **Model ID:** Derived from the config filename (`{config_name}-{task}-{lang}`). The config filename must be stable.
 2.  **`custom`** (Custom Model)
-    *   Generates a full set of artifacts: model folder, archive, and card.
+    *   Generates a full set of artifacts: model folder, classifier, and card.
     *   **Model ID:** can be auto-generated as a 14–16 character lowercase alphanumeric string.
 3.  **`benchmark 1..N`** (Benchmarking Only)
     *   Does **not** generate model artifacts.
@@ -126,7 +133,6 @@ Each entry in the `"targets"` dictionary supports `description`, `link`, `loader
 | `options` → `sample ratio` | `float` | Random sample of total data for full training (e.g., `0.5` = 50%). |
 | `options` → `embedding sample ratio` | `float` | Random sample of data used **only** for embedding fine-tuning (e.g., `0.1` = 10%). |
 | `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of legitimate offense cues in `wordlists/<lang>/` (plain text, one word per line, e.g. profanity, slur and insult lists); identity terms from `eval-data/<lang>-terms.txt` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The model card lists masked and kept words. Removes shortcut words; it cannot fix bias in the labels. |
-| `options` → `attention regularization` | `bool` | Entropy-based attention regularization (EAR) during embedding fine-tuning (default: `false`). It flattens attention but does not keep the model from using shortcut tokens, and it costs pretrained information. |
 
 ### Loaders
 

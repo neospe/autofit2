@@ -7,14 +7,15 @@ autofit2 training service
 from codecarbon import OfflineEmissionsTracker
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.linear_model import LogisticRegression
-from sentence_transformers import SentenceTransformer, InputExample, losses, models, datasets, evaluation
-from torch.utils.data import DataLoader
+from sentence_transformers import SentenceTransformer, SentenceTransformerTrainer, SentenceTransformerTrainingArguments
+from sentence_transformers.sentence_transformer.losses import CosineSimilarityLoss
+from datasets import Dataset
 from torch import manual_seed
 from datetime import datetime
 from collections import defaultdict
 from joblib import dump, load
-from zipfile import ZipFile
 from subprocess import run
+import tempfile
 from pathlib import Path
 import numpy as np
 import binascii
@@ -35,7 +36,6 @@ LOG_PATH = Path('history')  # path for all configs + logs
 OUTPUT_PATH = Path('models-out')  # path for all outputs
 BASE_PATH = Path('models-in')  # path to base model store
 EVAL_PATH = Path('eval-data')  # path to evaluation data
-ASSETS_PATH = Path('packaging')  # path to custom serving handler
 WORDLIST_PATH = Path('wordlists')  # legitimate offense cues per language (profanity, slurs, insults), one word per line
 
 MASK_CANDIDATES = 50  # shortcut masking: words with the largest attention growth that are checked against the wordlists
@@ -65,28 +65,39 @@ def sentence_pairs_generation(sentences, labels, pairs):
         posSentence = sentences[idxB]
             # prepare a positive pair and update the sentences and labels
             # lists, respectively
-        pairs.append(InputExample(texts=[currentSentence, posSentence], label=1.0))
+        pairs.append((currentSentence, posSentence, 1.0))
 
         negIdx = np.where(labels != label)[0]
         negSentence = sentences[np.random.choice(negIdx)]
             # prepare a negative pair of sentences and update our lists
-        pairs.append(InputExample(texts=[currentSentence, negSentence], label=0.0))
+        pairs.append((currentSentence, negSentence, 0.0))
     
         # return a 2-tuple of our sentence pairs and labels
     return (pairs)
 
-def fit_embedding(base_model_file, x, y, data_ratio, attention_regularization):
+def fit_embedding(base_model_file, x, y, data_ratio):
     """contrastive fine-tuning on sentence pairs"""
     examples = []
     for _ in range(5):
         examples = sentence_pairs_generation(np.array(x), np.array(y), examples)
     examples = examples[:int(len(examples)*data_ratio)]  # use only part of the data for embedding fine-tuning
+    pairs = Dataset.from_dict({'sentence1': [a for a, _, _ in examples], 'sentence2': [b for _, b, _ in examples],
+                               'label': [label for _, _, label in examples]})
     model = SentenceTransformer(base_model_file)
-    # attention entropy regularization (EAR) is off by default: it does not prevent shortcuts and costs pretrained information
-    loss = losses.CosineSimilarityLoss(model, regularization=attention_regularization)
-    model.fit(train_objectives=[(DataLoader(examples, shuffle=True, batch_size=16), loss)], epochs=EPOCHS, warmup_steps=10,
-              show_progress_bar=True)
+    with tempfile.TemporaryDirectory() as tmp:  # no checkpoints are kept, the model is saved by the caller
+        args = SentenceTransformerTrainingArguments(
+            output_dir=tmp, num_train_epochs=EPOCHS, per_device_train_batch_size=16, learning_rate=2e-5,
+            weight_decay=0.01, warmup_steps=10, save_strategy='no', report_to='none', seed=0)
+        SentenceTransformerTrainer(model=model, args=args, train_dataset=pairs, loss=CosineSimilarityLoss(model)).train()
     return model
+
+
+def attention_maps(model, features):
+    """attention maps of all layers, L x B x H x S x S; needs eager attention, the fused kernels return none"""
+    transformer = model[0].auto_model
+    if transformer.config._attn_implementation != 'eager':
+        transformer.set_attn_implementation('eager')
+    return torch.stack(transformer(**features, output_attentions=True).attentions)
 
 
 @torch.no_grad()
@@ -101,7 +112,7 @@ def received_by_word(model, texts, batch_size=32):
                               return_offsets_mapping=True, return_special_tokens_mask=True)
         offsets, special = enc.pop('offset_mapping'), enc.pop('special_tokens_mask')
         features = {k: v.to(model.device) for k, v in enc.items()}
-        attentions = torch.stack(model[0](features, output_attentions=True)['attentions'])  # L x B x H x S x S
+        attentions = attention_maps(model, features)  # L x B x H x S x S
         mask = features['attention_mask'].float()
         a = attentions.mean((0, 2))  # B x S x S
         received = ((a * mask[:, :, None]).sum(1) / mask.sum(1, keepdim=True)).cpu()
@@ -158,7 +169,7 @@ def received_share(model, text, term):
                           return_offsets_mapping=True, return_special_tokens_mask=True)
     offsets, special = enc.pop('offset_mapping')[0], enc.pop('special_tokens_mask')[0]
     features = {k: v.to(model.device) for k, v in enc.items()}
-    attentions = torch.stack(model[0](features, output_attentions=True)['attentions'])  # L x 1 x H x S x S
+    attentions = attention_maps(model, features)  # L x 1 x H x S x S
     received = attentions[:, 0].mean((0, 1, 2)).cpu() * (special == 0)  # S, attention received per key token
     in_term = torch.tensor([a < end and b > start and b > a for a, b in offsets.tolist()])
     return float(received[in_term].sum() / received.sum().clamp_min(1e-12))
@@ -229,8 +240,6 @@ if __name__ == "__main__":
         else:
             log = []
 
-    ARCHIVER_PATH = 'torch-model-archiver'
-
     set_seed(0)
 
     # go through the config
@@ -280,10 +289,11 @@ if __name__ == "__main__":
                     embedding_data_ratio = options.get('embedding sample ratio', 1.0)
                     data_ratio = options.get('sample ratio', 1.0)
                     base_clf = options.get('base clf', False)
-                    attention_regularization = options.get('attention regularization', False)
                     mask_shortcuts = options.get('mask shortcuts', False)
+                    if 'attention regularization' in options:
+                        print('config error: "attention regularization" was removed, it needed the sentence-transformers fork')
+                        exit(0)
                 else:
-                    attention_regularization = False
                     mask_shortcuts = False
                     train_embedding = True
                     base_clf = False
@@ -339,7 +349,7 @@ if __name__ == "__main__":
                     tracker = OfflineEmissionsTracker(country_iso_code='AUT', save_to_file=False)
                     tracker.start()
 
-                    model = fit_embedding(BASEMODEL_FILE, x_train, y_train, embedding_data_ratio, attention_regularization)
+                    model = fit_embedding(BASEMODEL_FILE, x_train, y_train, embedding_data_ratio)
 
                     if mask_shortcuts:  # detect-then-mask: remove shortcut words from the training texts and fine-tune again
                         whitelist = load_whitelist(lang)
@@ -350,7 +360,7 @@ if __name__ == "__main__":
                         shortcuts = detect_shortcuts(model, SentenceTransformer(BASEMODEL_FILE), x_train, whitelist, identity)
                         print('masked shortcut words:', shortcuts['masked'])
                         x_train = mask_words(x_train, shortcuts['masked'])
-                        model = fit_embedding(BASEMODEL_FILE, x_train, y_train, embedding_data_ratio, attention_regularization)
+                        model = fit_embedding(BASEMODEL_FILE, x_train, y_train, embedding_data_ratio)
 
                     # track emissions end
                     emissions = tracker.stop()  # Emissions as CO₂-equivalents [CO₂eq], in kg
@@ -359,7 +369,7 @@ if __name__ == "__main__":
                     model = SentenceTransformer(BASEMODEL_FILE)
 
                 run_id = binascii.hexlify(os.urandom(8)).decode('utf-8')
-                emb_dim = model.get_sentence_embedding_dimension()
+                emb_dim = model.get_embedding_dimension()
 
                 X_train = np.memmap(run_id+'_train', dtype='float32', mode='w+', shape=(len(x_train), emb_dim))
                 X_train[:] = model.encode(x_train)  # cuda if available
@@ -463,36 +473,7 @@ if __name__ == "__main__":
                     with open(str(OUTPUT_FILE)+'.json', 'w', encoding='utf-8') as f:
                         json.dump(model_card, f)
 
-                    ###### CREATE MODEL ARCHIVE
-
-                    tmp_path = None
-                    if target_name == 'custom' and train_embedding == False:  # repack existing archive
-                        BASEMODEL_NAME = BASEMODEL_FILE.split('/')[-1]
-                        tmp_path = '.'+BASEMODEL_NAME
-                        with ZipFile(OUTPUT_PATH / BASEMODEL_NAME+'.mar', 'r') as zf:
-                            zf.extractall(tmp_path)
-                        
-                        extra_files = [tmp_path+'/'+p.name for p in Path(tmp_path).glob('*.joblib') if p.name != CLF_FILE]
-                        extra_files += [tmp_path+'/handler.py', str(BASE_PATH / BASEMODEL_NAME)]
-
-                        command_string = str(ARCHIVER_PATH)+' --model-name '+BASEMODEL_NAME+' --version 1.0 --serialized-file '+BASEMODEL_FILE+'/pytorch_model.bin --handler '+tmp_path+'/run_handler.py'+' --extra-files '+','.join(extra_files)+' --export-path '+str(OUTPUT_PATH)+' --runtime python3 --force'
-
-                    else:  # pack new archive
-                        run(['cp', CLF_FILE, 'default.joblib'])
-                        command_string = str(ARCHIVER_PATH)+' --model-name '+MODEL_NAME+' --version 1.0 --serialized-file '+str(Path(OUTPUT_FILE / 'pytorch_model.bin'))+' --handler '+str(Path(ASSETS_PATH /'run_handler.py'))+' --extra-files '+str(Path(ASSETS_PATH / 'handler.py'))+',default.joblib,'+str(OUTPUT_FILE)+' --export-path '+str(OUTPUT_PATH)+' --runtime python3 --force'
-                    
-                    try:
-                        run(command_string.split(' '))
-                    except:
-                        print('failed to create model archive using command:', command_string)
-
                     ###### MISC
-
-                    # cleanup
-                    if tmp_path:
-                        run(['rm', '-rf', tmp_path])
-                    if Path('default.joblib').exists():
-                        Path('default.joblib').unlink()
 
                     if Path(OUTPUT_FILE).exists():
                         Path(OUTPUT_FILE).rename(Path(BASE_PATH / MODEL_NAME))  # move embedding to base path for retraining
