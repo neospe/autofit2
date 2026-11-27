@@ -1,0 +1,30 @@
+#
+# serving container, models exported with packaging/export-onnx.py mounted under /models
+#
+#   docker build -f packaging/Dockerfile.serve -t autofit2-serve .
+#   docker run --rm -p 8080:8080 -v "$PWD/onnx":/models:ro autofit2-serve
+#
+# gpu (turing or newer, driver >= 580, cuda 13):
+#   docker build -f packaging/Dockerfile.serve --build-arg ONNXRUNTIME="onnxruntime-gpu[cuda,cudnn]" -t autofit2-serve:gpu .
+#   docker run --gpus all -e DEVICE=cuda -e GPUS=0,1 ...
+#
+# older gpus (pascal, volta) and drivers < 580 need onnxruntime 1.26, the last cuda 12 build, and cuda libraries the
+# driver supports, e.g. for driver 535 (tested on two gtx 1080 ti):
+#   --build-arg ONNXRUNTIME="onnxruntime-gpu[cuda,cudnn]==1.26.0 nvidia-cudnn-cu12==9.10.2.21
+#   nvidia-cublas-cu12==12.6.4.1 nvidia-cuda-runtime-cu12==12.6.77 nvidia-cuda-nvrtc-cu12==12.6.77
+#   nvidia-cufft-cu12==11.3.0.4 nvidia-curand-cu12==10.3.7.77"
+#
+
+FROM python:3.12-slim
+
+ARG ONNXRUNTIME=onnxruntime
+RUN set -f; pip install --no-cache-dir $ONNXRUNTIME tokenizers numpy
+
+COPY packaging/serve.py /app/serve.py
+RUN useradd --system serve
+USER serve
+
+ENV MODELS=/models PORT=8080 ORT_DISABLE_TELEMETRY=1
+EXPOSE 8080
+HEALTHCHECK CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/health')"
+CMD ["python", "/app/serve.py"]

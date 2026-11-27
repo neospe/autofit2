@@ -33,19 +33,30 @@ Output:
 *   `models-in/demo-mod-en`: the fine-tuned embedding (sentence-transformers folder), usable as a base model for custom targets.
 *   `models-in/demo-mod-en.joblib`: the classifier on its embeddings.
 
-To export embedding and classifier as one ONNX model (serving then needs only onnxruntime and tokenizers):
-
-```bash
-pip install -r packaging/requirements-onnx.txt
-python packaging/export-onnx.py models-in/demo-mod-en onnx/demo-mod-en models-in/demo-mod-en.joblib
-```
-
 Or in a container:
 
 ```bash
 docker build -t autofit2 .
 docker run --rm -v "$PWD":/service autofit2 python train.py demo.json
 ```
+
+### Serving
+
+Export the embedding to ONNX and the classifier to a weight file, then serve them over HTTP:
+
+```bash
+pip install -r packaging/requirements-onnx.txt
+python packaging/export-onnx.py models-in/demo-mod-en onnx/demo-mod-en models-in/demo-mod-en.joblib
+docker build -f packaging/Dockerfile.serve -t autofit2-serve .
+docker run --rm -p 8080:8080 -v "$PWD/onnx":/models:ro autofit2-serve
+curl -d '{"model id": "demo-mod-en", "queries": ["have a nice day"]}' localhost:8080
+```
+
+The export checks its output against sentence-transformers and `predict_proba`. One container serves all exports under `/models`, and needs only onnxruntime, tokenizers and numpy (319 MB image). A custom model trained on a base embedding only adds a classifier, `python packaging/export-onnx.py --heads onnx/demo-mod-en models-in/<model id>.joblib`, which is picked up without a restart. Settings are listed in `packaging/serve.py`; without Docker, `pip install -r packaging/requirements-serve.txt` and `MODELS=onnx python packaging/serve.py`.
+
+Requests are batched, which pays off on GPUs. Build with `--build-arg ONNXRUNTIME="onnxruntime-gpu[cuda,cudnn]"` (about 3 GB image, mostly CUDA libraries; Turing or newer, driver 580 or later) and run with `--gpus all -e DEVICE=cuda -e GPUS=0,1`. Older GPUs and drivers need CUDA 12, see `packaging/Dockerfile.serve`. On two GTX 1080 Ti, two MiniLM models served 2,900 texts per second to 32 clients, against 1,200 without batching and 220 on an 8-core CPU.
+
+To publish and scale the models, run the container with [autoops](https://github.com/neospe/autoops): `packaging/Dockerfile.serve` becomes `dockerfiles/autofit2-serve/Dockerfile` (next to `packaging/serve.py`), and the service goes into the workers' compose file with Traefik labels and `kop.merge-lbs=true`, as in autoops' `examples/dockerfiles/worker.yml`. Every worker that runs the container is then picked up and load balanced automatically, with `/health` as the health check.
 
 ## Shortcut Detection
 
@@ -70,7 +81,7 @@ python train.py myproject.json
 ```
 
 **4. Output**
-*   Fine-tuned embedding and classifier, exportable to ONNX.
+*   Fine-tuned embedding and classifier, exportable to ONNX and served from a container (see Serving).
 *   Generated model card (training details, intended use, performance metrics, bias evaluation).
 
 
