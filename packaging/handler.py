@@ -1,47 +1,7 @@
 from sentence_transformers import SentenceTransformer
 from zipfile import ZipFile
-from html import unescape
 from joblib import load
 from glob import glob
-import re
-
-
-url_pattern = re.compile('((https?):((//)|(\\\\))+([\w\d:#@%/;$()~_?\+-=\\\.&](#!)?)*)')
-user_pattern = re.compile('@\S+')
-number_pattern = re.compile('([0-9]+?)')
-ip_pattern = re.compile('\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b')
-
-
-def clean_str(string):
-    #string_orig = string
-
-    #string = url_pattern.sub('URL', string)
-    string = url_pattern.sub('', string)
-    #string = string.replace('"', '\\"')  # escape double quotation marks
-    string = unescape(string)  # translate html entities to utf8 (e.g. '&amp'->'&')
-
-    # transform emoticons to corresponding emoji
-    string = string.replace(' :)', ' 🙂 ').replace(' :-)', ' 🙂 ').replace(' ;)', ' 😉 ').replace(' ;-)', ' 😉 ').replace(' :D', ' 😁 ').replace(' :-D', ' 😁 ').replace(' :(', ' 🙁 ').replace(' :-(', ' 🙁 ').replace(' :/', ' 😕 ').replace(' :-/', ' 😕 ').replace(' 8)', ' 😎 ').replace(' 8-)', ' 😎 ').replace(' X)', ' 😵 ').replace(' X-)', ' 😵 ').replace(' :-P', ' 😋 ').replace(' :P', ' 😋 ').replace(' <3', ' ❤️ ').replace(' :\'(', ' 😢 ').replace(' :\'-(', ' 😢 ')
-
-    #string = user_pattern.sub('@USER', string)
-    #string = number_pattern.sub('NUMBER', string)
-    string = user_pattern.sub('', string)
-    string = number_pattern.sub('', string)
-    string = string.replace('|LBR|', '')
-    string = string.replace('\n', '')
-
-    # remove bpemb special characters
-    string = string.replace('<unk>', '').replace('<s>', '').replace('</s>', '')
-
-    # remove excess whitespace
-    string = string.replace('   ', ' ').replace('  ', ' ').strip()
-
-    # debug
-    #if string_orig != string:
-    #    print(string_orig)
-    #    print(string, '\n')
-
-    return string
 
 
 class SentenceTransformerHandler(object):
@@ -102,9 +62,8 @@ class SentenceTransformerHandler(object):
         :param model_input: transformed model input data
         :return: list of inference output in NDArray
         """
-        query_embeddings = self.embedder.encode(data)  # returns np.ndarray
-        score = self.clf.predict_proba(query_embeddings.reshape(1, -1))
-        return score[0][1]  # return the second probability = the positive class
+        query_embeddings = self.embedder.encode(data)  # returns np.ndarray, one row per query
+        return self.clf.predict_proba(query_embeddings)[:, 1].tolist()  # probability of the positive class per query
     
     def postprocess(self, data):
         """
