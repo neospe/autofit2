@@ -71,7 +71,7 @@ After fine-tuning, autofit2 ranks words by how much more attention the model pay
 ## Usage
 
 **1. Prepare Data**
-Point the config's loaders at a dataset on the Hugging Face Hub or a local file, or use the moderation corpora of [off-load](https://github.com/neospe/dataload) (`pip install "autofit2[off-load]"`). See Loaders below.
+Point the config's loaders at a dataset on the Hugging Face Hub or a local file, or use the moderation corpora of [off-load](https://github.com/neospe/off-load) (`pip install "autofit2[off-load]"`). See Loaders below.
 
 **2. Configure**
 Create `myproject.json` specifying dataset paths, model settings, and output directories. Supports multi-language/task blocks.
@@ -162,7 +162,7 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 *   **Built-in Loaders:** `labels` maps the dataset's labels to classes, ints or strings: it names them (`{0: 'hate', 1: 'offensive', 2: 'neither'}`), merges them (`{0: 1, 1: 1, 2: 0}`) or selects them, as texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the dataset's labels are the classes. Two classes or more, see Multiple Classes below.
     *   `hf(name, split='train', text='text', label='label', labels=None, subset=None, revision=None)`: a dataset from the Hugging Face Hub, e.g. `"hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"`.
     *   `csv(path, text='text', label='label', labels=None, sep=',')` and `jsonl(path, text='text', label='label', labels=None)`: local files.
-    *   With `pip install "autofit2[off-load]"`, the loaders of [off-load](https://github.com/neospe/dataload) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
+    *   With `pip install "autofit2[off-load]"`, the loaders of [off-load](https://github.com/neospe/off-load) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
 *   **Data Splitting Logic:**
     *   **If 2 commands AND target != `all`:**
         *   Command 1 → Training Data
