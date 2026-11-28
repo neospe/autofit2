@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dataload = ["dataload>=0.3"]  # loaders for moderation corpora, e.g. en_hate1()
+off-load = ["off-load>=0.3"]  # loaders for moderation corpora, e.g. en_hate1()
 onnx = ["onnx>=1.23", "onnxscript", "onnxruntime>=1.26", "tokenizers"]  # autofit2-export and autofit2-serve
 
 [project.scripts]

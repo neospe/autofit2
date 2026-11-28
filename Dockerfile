@@ -9,7 +9,7 @@ FROM python:3.12-slim
 
 COPY pyproject.toml README.md LICENSE /src/
 COPY src /src/src
-RUN pip install --no-cache-dir "/src[dataload,onnx]" && rm -rf /src
+RUN pip install --no-cache-dir "/src[off-load,onnx]" && rm -rf /src
 
 WORKDIR /service
 CMD ["/bin/bash"]
