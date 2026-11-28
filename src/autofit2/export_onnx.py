@@ -15,7 +15,7 @@ OUT_DIR gets:
   classes 0 and 1) is sigmoid(embedding @ weight + bias). With more, weight is (classes x dim) and bias (classes),
   and the probabilities are softmax(embedding @ weight.T + bias)
 
-autofit2-serve serves OUT_DIR with onnxruntime, tokenizers and numpy. Exporting needs sentence-transformers >= 3,
+autofit2-serve serves OUT_DIR with onnxruntime, tokenizers and numpy. Exporting needs sentence-transformers,
 torch, onnx, onnxscript, onnxruntime and scikit-learn (pip install autofit2[onnx]).
 """
 

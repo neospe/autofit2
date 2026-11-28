@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Stefan Pernes" }]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["few-shot", "text classification", "sentence-transformers", "setfit", "content moderation", "onnx"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -21,6 +21,7 @@ classifiers = [
 ]
 dependencies = [
     "sentence-transformers>=6.3,<7",
+    "transformers>=5",
     "datasets",
     "accelerate",
     "codecarbon",
@@ -28,12 +29,12 @@ dependencies = [
     "joblib",
     "pandas",
     "numpy",
-    "torch",
+    "torch>=2.14",
 ]
 
 [project.optional-dependencies]
 dataload = ["dataload>=0.3"]  # loaders for moderation corpora, e.g. en_hate1()
-onnx = ["onnx", "onnxscript", "onnxruntime", "tokenizers"]  # autofit2-export and autofit2-serve
+onnx = ["onnx>=1.23", "onnxscript", "onnxruntime>=1.26", "tokenizers"]  # autofit2-export and autofit2-serve
 
 [project.scripts]
 autofit2 = "autofit2.train:main"
