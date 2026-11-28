@@ -158,7 +158,7 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 ```
 
 *   **Command Definition:** Each command must return a list of dictionaries with keys `text` and `label`. Commands can be raw loader functions or wrapped transformations (e.g., list comprehensions, lambdas).
-*   **Built-in Loaders:** `labels` maps the dataset's labels to 0 and 1, which merges classes (`{0: 1, 1: 1, 2: 0}`) or selects them: texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the labels have to be 0 and 1 already. Targets are binary; for more classes, train one target per class against the rest.
+*   **Built-in Loaders:** `labels` maps the dataset's labels to 0 and 1, which merges classes (`{0: 1, 1: 1, 2: 0}`) or selects them: texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the labels have to be 0 and 1 already. Targets are binary; for more classes see Multiple Classes below.
     *   `hf(name, split='train', text='text', label='label', labels=None, subset=None, revision=None)`: a dataset from the Hugging Face Hub, e.g. `"hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"`.
     *   `csv(path, text='text', label='label', labels=None, sep=',')` and `jsonl(path, text='text', label='label', labels=None)`: local files.
     *   With `pip install "autofit2[dataload]"`, the loaders of [dataload](https://github.com/neospe/dataload) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
@@ -172,6 +172,29 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
     *   **Else (Other Targets, e.g., `custom` or benchmarks with 1 command):**
         *   All commands are concatenated into a single dataset.
         *   Split: **70/30** (Train/Test).
+*   **Custom Commands:** a command is a Python expression over the loaders above and the builtins, so loaders can be filtered, transformed and combined in place. It sees the loaded rows, i.e. `text` and the label already mapped to 0 or 1; select classes with `labels`, and prepare a csv or jsonl file for anything that needs other columns:
+    ```json
+    "loader": [
+      "[r for r in csv('posts.csv', labels={'spam': 1, 'ham': 0}) if len(r['text']) < 280]",
+      "[{'text': r['text'].lower(), 'label': r['label']} for r in hf('some/dataset')]",
+      "hf('some/dataset') + jsonl('extra.jsonl')"
+    ]
+    ```
+    A config is code: only run configs you trust.
+
+### Multiple Classes
+
+A target answers one yes/no question, label 1 against label 0. For several classes, train one target per class against all the others (one-vs-rest), with the same data and a different `labels` mapping. The task key names the class:
+
+```json
+{
+  "sports":   {"en": {"base": {...}, "targets": {"all": {"loader": ["hf('some/news', labels={'sports': 1, 'politics': 0, 'tech': 0})"]}}}},
+  "politics": {"en": {"base": {...}, "targets": {"all": {"loader": ["hf('some/news', labels={'sports': 0, 'politics': 1, 'tech': 0})"]}}}},
+  "tech":     {"en": {"base": {...}, "targets": {"all": {"loader": ["hf('some/news', labels={'sports': 0, 'politics': 0, 'tech': 1})"]}}}}
+}
+```
+
+Saved as `news.json`, this trains `news-sports-en`, `news-politics-en` and `news-tech-en`. A text gets the class with the highest score, or, if texts can belong to several classes, every class above a threshold. Each `all` target fine-tunes its own embedding. Cheaper: fine-tune one embedding, then train a `custom` target per class on it with `"train embedding": false` (a second job, as `all` and `custom` cannot be combined); each class then only adds a classifier, and all of them are served from one ONNX export with `autofit2-export --heads`. Classes can be added later without retraining the others.
 
 ## Configuration Example
 
