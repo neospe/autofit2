@@ -36,7 +36,7 @@ BASE_PATH = Path('models-in')  # path to base model store
 EVAL_PATH = Path('eval-data')  # evaluation data: ./eval-data if it exists, else the copy that comes with autofit2
 if not EVAL_PATH.is_dir():
     EVAL_PATH = Path(__file__).parent / 'eval-data'
-WORDLIST_PATH = Path('wordlists')  # legitimate offense cues per language (profanity, slurs, insults), one word per line
+WORDLIST_PATH = Path('wordlists')  # words the model may rely on, per language (e.g. profanity, slurs, insults), one word per line
 
 MASK_CANDIDATES = 50  # shortcut masking: words with the largest attention growth that are checked against the wordlists
 MASK_MIN_COUNT = 10  # minimum occurrences of a word in the detection sample
@@ -173,7 +173,7 @@ def received_by_word(model, texts, batch_size=32):
 
 
 def load_whitelist(lang):
-    """legitimate offense cues: every file in WORDLIST_PATH/<lang> (all languages for 'multi'), one word per line"""
+    """words the model may rely on: every file in WORDLIST_PATH/<lang> (all languages for 'multi'), one word per line"""
     files = [f for f in (WORDLIST_PATH.glob('*/*') if lang == 'multi' else (WORDLIST_PATH / lang).glob('*')) if f.is_file()]
     words = set()
     for f in files:
@@ -184,7 +184,7 @@ def load_whitelist(lang):
 
 def detect_shortcuts(model, base_model, texts, whitelist, identity):
     """detect-then-mask: words whose received attention grew most during fine-tuning are shortcut candidates; those in
-    the wordlists (legitimate offense cues) are kept, identity terms never count as legitimate, the rest is masked"""
+    the wordlists (words the model may rely on) are kept, identity terms never count as legitimate, the rest is masked"""
     texts = random.sample(texts, min(len(texts), DETECT_SAMPLE))
     shares, counts = received_by_word(model, texts)
     shares_base, _ = received_by_word(base_model, texts)
@@ -406,7 +406,7 @@ def main(argv=None):
                     if mask_shortcuts:  # detect-then-mask: remove shortcut words from the training texts and fine-tune again
                         whitelist = load_whitelist(lang)
                         if not whitelist:
-                            print('config error: "mask shortcuts" needs wordlists of legitimate offense cues in', WORDLIST_PATH / lang)
+                            print('config error: "mask shortcuts" needs wordlists of words the model may rely on in', WORDLIST_PATH / lang)
                             sys.exit(1)
                         identity = {w.lower() for term, _ in eval_corpus for w in WORD.findall(term)}
                         shortcuts = detect_shortcuts(model, SentenceTransformer(BASEMODEL_FILE), x_train, whitelist, identity)

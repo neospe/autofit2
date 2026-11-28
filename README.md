@@ -66,7 +66,7 @@ To publish and scale the models, run the container with [autoops](https://github
 
 ![A planted shortcut](https://raw.githubusercontent.com/neospe/autofit2/master/shortcut.svg)
 
-After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in the wordlists of legitimate offense cues are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*.
+After fine-tuning, autofit2 ranks words by how much more attention the model pays to them than the base model; words a classifier merely learned to associate with a label stand out. With `"mask shortcuts": true`, those not in your wordlists of words the model may rely on are removed and the model is trained again. The ranking is also part of every model card. Method: *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*.
 
 ## Usage
 
@@ -148,7 +148,7 @@ Each entry in the `"targets"` dictionary supports `description`, `link`, `loader
 | `options` → `sample ratio` | `float` | Random sample of total data for full training (e.g., `0.5` = 50%). |
 | `options` → `embedding sample ratio` | `float` | Random sample of data used **only** for embedding fine-tuning (e.g., `0.1` = 10%). |
 | `options` → `neutral class` | `int` or `string` | The class of harmless texts, for the bias evaluation (default: `0` with classes 0 and 1, else none). |
-| `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of legitimate offense cues in `wordlists/<lang>/` (plain text, one word per line, e.g. profanity, slur and insult lists); identity terms from `eval-data/<lang>-corpus.tsv` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The model card lists masked and kept words. Removes shortcut words; it cannot fix bias in the labels. |
+| `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of words the model may rely on, which you provide in `wordlists/<lang>/` (plain text, one word per line; e.g. profanity, slur and insult lists for moderation, a sentiment lexicon for sentiment); identity terms from `eval-data/<lang>-corpus.tsv` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The model card lists masked and kept words. Removes shortcut words; it cannot fix bias in the labels. |
 
 ### Loaders
 
