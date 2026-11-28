@@ -12,9 +12,11 @@ Environment:
 - MAX_QUERIES: maximum number of texts in one request (default: 1024)
 - PORT: (default: 8080)
 
-POST / with {"model id": "demo-mod-en", "queries": ["a text", ...]} returns [score, ...], the probability of the
-positive class for each text. GET /health returns {"models": [...]}. Classifiers copied into a heads folder are picked
-up without a restart.
+POST / with {"model id": "demo-mod-en", "queries": ["a text", ...]} returns, for each text, the probability of the
+positive class (class 1, or the second of two classes) for models with two classes: [score, ...]; and the probability
+of each class for models with more: [{"sports": 0.91, "politics": 0.06, "tech": 0.03}, ...]. GET /health returns
+{"models": [...], "classes": {model id: [...]}}. Classifiers copied into a heads folder are picked up without a
+restart.
 """
 
 import json
@@ -47,7 +49,7 @@ SCAN_INTERVAL = 1  # seconds between looking for new classifiers
 
 EMBEDDINGS = {}  # embedding name -> Embedding
 DEVICE_LOCKS = {}  # device -> lock: one forward pass at a time, models computing side by side slow each other down
-HEADS = {}  # model id -> (embedding name, weight, bias)
+HEADS = {}  # model id -> (embedding name, classes, weight, bias)
 heads_lock = threading.Lock()
 last_scan = 0
 
@@ -137,7 +139,8 @@ def scan_heads():
                         print(f'{path}: model id already used for {HEADS[path.stem][0]}, ignored', file=sys.stderr)
                     continue
                 with np.load(path) as head:
-                    HEADS[path.stem] = (name, head['weight'], head['bias'])
+                    classes = head['classes'].tolist() if 'classes' in head else [0, 1]  # exports before classes
+                    HEADS[path.stem] = (name, classes, head['weight'], head['bias'])
         last_scan = time.monotonic()
 
 
@@ -152,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/health':
-            self.reply(200, {'models': sorted(HEADS)})
+            self.reply(200, {'models': sorted(HEADS), 'classes': {k: HEADS[k][1] for k in sorted(HEADS)}})
         else:
             self.reply(404, {'error': 'not found'})
 
@@ -175,15 +178,21 @@ class Handler(BaseHTTPRequestHandler):
             scan_heads()
         if model_id not in HEADS:
             return self.reply(404, {'error': f'unknown model id {model_id}'})
-        name, weight, bias = HEADS[model_id]
+        name, classes, weight, bias = HEADS[model_id]
 
         job = Job(queries)
         EMBEDDINGS[name].jobs.put(job)
         job.done.wait()
         if isinstance(job.result, Exception):
             return self.reply(500, {'error': 'inference failed'})
-        scores = np.exp(-np.logaddexp(0, -(job.result @ weight + bias)))  # sigmoid
-        self.reply(200, scores.tolist())
+        if weight.ndim == 1:  # two classes
+            self.reply(200, np.exp(-np.logaddexp(0, -(job.result @ weight + bias))).tolist())  # sigmoid
+        else:
+            logits = job.result @ weight.T + bias
+            scores = np.exp(logits - logits.max(1, keepdims=True))  # softmax
+            scores /= scores.sum(1, keepdims=True)
+            keys = [str(c) for c in classes]
+            self.reply(200, [dict(zip(keys, row)) for row in scores.tolist()])
 
     def reply(self, status, body):
         data = json.dumps(body).encode()

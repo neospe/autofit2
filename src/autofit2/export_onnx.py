@@ -3,15 +3,17 @@
     autofit2-export MODEL_DIR OUT_DIR [HEAD.joblib ...]
     autofit2-export --heads OUT_DIR HEAD.joblib [HEAD.joblib ...]
 
-MODEL_DIR is a sentence-transformers model folder (e.g. models-in/demo-mod-en), each HEAD.joblib a binary
+MODEL_DIR is a sentence-transformers model folder (e.g. models-in/demo-mod-en), each HEAD.joblib a
 LogisticRegression trained on its embeddings. The second form adds classifiers to an existing export, e.g. custom
 models trained on a base embedding, without exporting the embedding again.
 
 OUT_DIR gets:
 - model.onnx: inputs input_ids, attention_mask (batch x sequence, int64); output sentence_embedding (batch x dim)
 - tokenizer.json: with truncation to the model's max_seq_length and padding to the longest text in a batch
-- heads/NAME.npz: weight (dim) and bias of each classifier, named after its joblib file. The probability of the
-  positive class (predict_proba(...)[:, 1]) is sigmoid(embedding @ weight + bias)
+- heads/NAME.npz: classes, weight and bias of each classifier, named after its joblib file. With two classes,
+  weight is (dim) and bias a scalar, and the probability of the second class (predict_proba(...)[:, 1], class 1 for
+  classes 0 and 1) is sigmoid(embedding @ weight + bias). With more, weight is (classes x dim) and bias (classes),
+  and the probabilities are softmax(embedding @ weight.T + bias)
 
 autofit2-serve serves OUT_DIR with onnxruntime, tokenizers and numpy. Exporting needs sentence-transformers >= 3,
 torch, onnx, onnxscript, onnxruntime and scikit-learn (pip install autofit2[onnx]).
@@ -70,19 +72,29 @@ def embed(out_dir, texts):
 
 
 def export_heads(out_dir, head_paths):
-    """save each binary logistic regression as weight + bias, check against predict_proba"""
+    """save each logistic regression as classes, weight and bias, check against predict_proba"""
     embeddings = embed(out_dir, CHECK_TEXTS)
     (out_dir / 'heads').mkdir(exist_ok=True)
     for path in head_paths:
         clf = load(path)
-        if len(clf.classes_) != 2 or clf.coef_.shape != (1, embeddings.shape[1]):
-            sys.exit(f'{path}: expected a binary classifier on {embeddings.shape[1]}-dimensional embeddings')
-        weight, bias = clf.coef_[0].astype(np.float32), np.float32(clf.intercept_[0])
-        scores = 1 / (1 + np.exp(-(embeddings @ weight + bias)))
-        diff = float(np.abs(scores - clf.predict_proba(embeddings)[:, 1]).max())
+        rows = 1 if len(clf.classes_) == 2 else len(clf.classes_)
+        if clf.coef_.shape != (rows, embeddings.shape[1]):
+            sys.exit(f'{path}: expected a classifier on {embeddings.shape[1]}-dimensional embeddings')
+        classes = np.array(clf.classes_.tolist())  # ints or strings, no pickled objects
+        if rows == 1:
+            weight, bias = clf.coef_[0].astype(np.float32), np.float32(clf.intercept_[0])
+            scores = 1 / (1 + np.exp(-(embeddings @ weight + bias)))
+            reference = clf.predict_proba(embeddings)[:, 1]
+        else:
+            weight, bias = clf.coef_.astype(np.float32), clf.intercept_.astype(np.float32)
+            logits = embeddings @ weight.T + bias
+            scores = np.exp(logits - logits.max(1, keepdims=True))
+            scores /= scores.sum(1, keepdims=True)
+            reference = clf.predict_proba(embeddings)
+        diff = float(np.abs(scores - reference).max())
         if diff > TOLERANCE:
             sys.exit(f'{path}: scores differ from predict_proba by {diff:.2e}')
-        np.savez(out_dir / 'heads' / (Path(path).stem + '.npz'), weight=weight, bias=bias)
+        np.savez(out_dir / 'heads' / (Path(path).stem + '.npz'), classes=classes, weight=weight, bias=bias)
         print(f'{Path(path).stem}: max difference to predict_proba {diff:.2e}')
 
 

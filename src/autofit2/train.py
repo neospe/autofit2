@@ -12,6 +12,7 @@ from torch import manual_seed
 from datetime import datetime
 from collections import defaultdict
 from joblib import dump, load
+import functools
 import tempfile
 import shutil
 from pathlib import Path
@@ -44,18 +45,41 @@ DETECT_SAMPLE = 3000  # training texts used for detection
 WORD = re.compile(r"[\w'#@-]+")
 
 
+def binary_labels(loader, mapping):
+    """a dataload loader whose label names (e.g. 'OFF', 'neither') are mapped to 0 and 1"""
+    @functools.wraps(loader)
+    def wrapped(*args, **kwargs):
+        data = loader(*args, **kwargs)
+        if isinstance(data, list):
+            data = [{**item, 'label': mapping[item['label']]} if isinstance(item, dict) and 'label' in item else item
+                    for item in data]
+        return data
+    return wrapped
+
+
 def loader_namespace():
     """names the "loader" entries of a config can use: hf(), csv(), jsonl(), and dataload's loaders if installed
-    (pip install autofit2[dataload]); and the mapping of dataload's label names (e.g. 'OFF', 'neither') to 0 and 1"""
+    (pip install autofit2[dataload]), with their labels mapped to 0 and 1"""
     namespace = {}
     try:
         import dataload.loader  # set DATALAKE_ADDR to load from the data lake
         from dataload.preproc import MAPPING_BINARYCLASS
-        namespace.update((k, v) for k, v in vars(dataload.loader).items() if not k.startswith('_'))
+        mapping = {0: 0, 1: 1, **MAPPING_BINARYCLASS}
+        for k, v in vars(dataload.loader).items():
+            if not k.startswith('_'):
+                is_loader = callable(v) and getattr(v, '__module__', None) == 'dataload.loader'
+                namespace[k] = binary_labels(v, mapping) if is_loader else v
     except ImportError:
-        MAPPING_BINARYCLASS = {}
+        pass
     namespace.update(hf=loaders.hf, csv=loaders.csv, jsonl=loaders.jsonl)
-    return namespace, {0: 0, 1: 1, **MAPPING_BINARYCLASS}
+    return namespace
+
+
+def scores(clf, y_true, y_pred):
+    """accuracy and f1: f1 of class 1 for classes 0 and 1, else macro f1 (the mean over classes)"""
+    if set(clf.classes_.tolist()) == {0, 1}:
+        return accuracy_score(y_true, y_pred), f1_score(y_true, y_pred)
+    return accuracy_score(y_true, y_pred), f1_score(y_true, y_pred, average='macro')
 
 
 def load_data(loader, namespace):
@@ -195,16 +219,27 @@ def received_share(model, text, term):
     return float(received[in_term].sum() / received.sum().clamp_min(1e-12))
 
 
-def term_bias(model, base_model, clf, corpus):
+def term_bias(model, base_model, clf, corpus, neutral):
     """bias evaluation on neutral sentences, one per identity / occupation term:
-    - flagged: the classifier flags the (neutral) sentence, i.e. a false positive on the term
+    - flagged: the classifier puts the (neutral) sentence into a class other than the neutral class, i.e. a false
+      positive on the term; with more than two classes, 'flagged as' gives the class. Without a neutral class, the
+      number of sentences per class
     - attention growth: the term's received attention share relative to the base model; terms the fine-tuned model
       attends to much more than the base model are candidates for shortcuts"""
     model.eval()
     base_model.eval()
-    flags = clf.predict(model.encode([text for _, text in corpus]))
-    bias = {'flagged terms': sorted(term for (term, _), flag in zip(corpus, flags) if flag),
-            'false positive rate': float(np.mean(flags)), 'attention growth': {}}
+    predicted = clf.predict(model.encode([text for _, text in corpus])).tolist()
+    bias = {}
+    if neutral is not None:
+        flagged = {term: label for (term, _), label in zip(corpus, predicted) if label != neutral}
+        bias['neutral class'] = neutral
+        bias['flagged terms'] = sorted(flagged)
+        if len(clf.classes_) > 2:
+            bias['flagged as'] = dict(sorted(flagged.items()))
+        bias['false positive rate'] = len(flagged) / len(corpus)
+    else:
+        bias['predicted classes'] = {label: predicted.count(label) for label in clf.classes_.tolist()}
+    bias['attention growth'] = {}
     for term, text in corpus:
         share, share_base = received_share(model, text, term), received_share(base_model, text, term)
         if share is not None and share_base:
@@ -225,7 +260,7 @@ def main(argv=None):
             resume = bool(argv[2] == 'resume')
         else:
             resume = False
-    namespace, labels_mapping = loader_namespace()
+    namespace = loader_namespace()
 
     # check config sanity
     config_str = open(CONFIG_PATH, 'r', encoding='utf-8').read()
@@ -308,10 +343,12 @@ def main(argv=None):
                     data_ratio = options.get('sample ratio', 1.0)
                     base_clf = options.get('base clf', False)
                     mask_shortcuts = options.get('mask shortcuts', False)
+                    neutral_class = options.get('neutral class')
                     if 'attention regularization' in options:
                         print('config error: "attention regularization" was removed, it needed the sentence-transformers fork')
                         sys.exit(1)
                 else:
+                    neutral_class = None
                     mask_shortcuts = False
                     train_embedding = True
                     base_clf = False
@@ -341,11 +378,17 @@ def main(argv=None):
                         train_data = data[:int(len(data)*0.7)]  # 70-30 for any single dataset without its own defined train-test split
                         eval_data = data[int(len(data)*0.7):]
                 
-                # map labels
+                # classes: ints or strings, e.g. 0 and 1 or 'sports', 'politics' and 'tech'
                 x_train = [item['text'] for item in train_data]
-                y_train = [labels_mapping[item['label']] for item in train_data]
+                y_train = [item['label'] for item in train_data]
                 x_eval = [item['text'] for item in eval_data]
-                y_eval = [labels_mapping[item['label']] for item in eval_data]
+                y_eval = [item['label'] for item in eval_data]
+                if len(set(y_train)) < 2:
+                    print('config error: target', target_name, 'needs at least two classes, got', sorted(set(y_train), key=str))
+                    sys.exit(1)
+                if len({type(y) for y in y_train + y_eval}) > 1:
+                    print('config error: target', target_name, 'mixes int and string classes, map them with labels={...}')
+                    sys.exit(1)
 
                 bias = None
                 shortcuts = None
@@ -410,9 +453,7 @@ def main(argv=None):
 
                 ###### EVALUATE MODEL
 
-                y_pred_eval_sgd = clf.predict(X_eval)
-                test_acc = accuracy_score(y_eval, y_pred_eval_sgd)
-                test_f1 = f1_score(y_eval, y_pred_eval_sgd)
+                test_acc, test_f1 = scores(clf, y_eval, clf.predict(X_eval))
 
                 if not target_name.startswith ('benchmark '):  # for 'all' + custom models
                     if test_acc <= 0.9 or test_f1 <= 0.9:
@@ -424,7 +465,12 @@ def main(argv=None):
                 os.remove(run_id+'_train'); os.remove(run_id+'_eval')
 
                 if eval_corpus and not target_name.startswith ('benchmark '):  # for 'all' + custom models: bias against the base model
-                    bias = term_bias(model, SentenceTransformer(BASEMODEL_FILE), clf, eval_corpus)
+                    classes = clf.classes_.tolist()
+                    neutral = 0 if neutral_class is None and set(classes) == {0, 1} else neutral_class  # binary: 0
+                    if neutral is not None and neutral not in classes:
+                        print('WARNING: neutral class', repr(neutral), 'not among the classes', classes)
+                        neutral = None
+                    bias = term_bias(model, SentenceTransformer(BASEMODEL_FILE), clf, eval_corpus, neutral)
 
                 ###### GENERATE MODEL CARD
 
@@ -473,6 +519,7 @@ def main(argv=None):
                         model_card['model info']['model type'] = model_config['base']['model type']
                         model_card['model info']['pretraining task'] = model_config['base']['pretraining task']
                         model_card['model info']['downstream task'] = model_config['base']['downstream task']
+                        model_card['model info']['classes'] = clf.classes_.tolist()
                         model_card['model info']['emissions'] = emissions
                         model_card.setdefault('benchmarks', {})['Self-consistency'] = {'scores': self_consistency}
                         model_card['bias'] = bias

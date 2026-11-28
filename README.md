@@ -56,7 +56,7 @@ docker run --rm -p 8080:8080 -v "$PWD/onnx":/models:ro autofit2-serve
 curl -d '{"model id": "demo-mod-en", "queries": ["have a nice day"]}' localhost:8080
 ```
 
-The export checks its output against sentence-transformers and `predict_proba`. One container serves all exports under `/models`, and needs only onnxruntime, tokenizers and numpy (319 MB image). A custom model trained on a base embedding only adds a classifier, `autofit2-export --heads onnx/demo-mod-en models-in/<model id>.joblib`, which is picked up without a restart. Settings are listed in `src/autofit2/serve.py`; without Docker, `MODELS=onnx autofit2-serve` (or `python serve.py` with only `packaging/requirements-serve.txt` installed).
+The reply has the probability of class 1 for each text, or with more than two classes the probability of each class (`[{"hate": 0.02, "offensive": 0.11, "neither": 0.87}]`); `GET /health` lists the models and their classes. The export checks its output against sentence-transformers and `predict_proba`. One container serves all exports under `/models`, and needs only onnxruntime, tokenizers and numpy (319 MB image). A custom model trained on a base embedding only adds a classifier, `autofit2-export --heads onnx/demo-mod-en models-in/<model id>.joblib`, which is picked up without a restart. Settings are listed in `src/autofit2/serve.py`; without Docker, `MODELS=onnx autofit2-serve` (or `python serve.py` with only `packaging/requirements-serve.txt` installed).
 
 Requests are batched, which pays off on GPUs. Build with `--build-arg ONNXRUNTIME="onnxruntime-gpu[cuda,cudnn]"` (about 3 GB image, mostly CUDA libraries; Turing or newer, driver 580 or later) and run with `--gpus all -e DEVICE=cuda -e GPUS=0,1`. Older GPUs and drivers need CUDA 12, see `packaging/Dockerfile.serve`. On two GTX 1080 Ti, two MiniLM models served 2,900 texts per second to 32 clients, against 1,200 without batching and 220 on an 8-core CPU.
 
@@ -147,6 +147,7 @@ Each entry in the `"targets"` dictionary supports `description`, `link`, `loader
 | `options` → `base clf` | `string` | ID string pointing to a `.joblib` file located in `BASE_PATH`. Must match exactly. |
 | `options` → `sample ratio` | `float` | Random sample of total data for full training (e.g., `0.5` = 50%). |
 | `options` → `embedding sample ratio` | `float` | Random sample of data used **only** for embedding fine-tuning (e.g., `0.1` = 10%). |
+| `options` → `neutral class` | `int` or `string` | The class of harmless texts, for the bias evaluation (default: `0` with classes 0 and 1, else none). |
 | `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of legitimate offense cues in `wordlists/<lang>/` (plain text, one word per line, e.g. profanity, slur and insult lists); identity terms from `eval-data/<lang>-corpus.tsv` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The model card lists masked and kept words. Removes shortcut words; it cannot fix bias in the labels. |
 
 ### Loaders
@@ -158,7 +159,7 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 ```
 
 *   **Command Definition:** Each command must return a list of dictionaries with keys `text` and `label`. Commands can be raw loader functions or wrapped transformations (e.g., list comprehensions, lambdas).
-*   **Built-in Loaders:** `labels` maps the dataset's labels to 0 and 1, which merges classes (`{0: 1, 1: 1, 2: 0}`) or selects them: texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the labels have to be 0 and 1 already. Targets are binary; for more classes see Multiple Classes below.
+*   **Built-in Loaders:** `labels` maps the dataset's labels to classes, ints or strings: it names them (`{0: 'hate', 1: 'offensive', 2: 'neither'}`), merges them (`{0: 1, 1: 1, 2: 0}`) or selects them, as texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the dataset's labels are the classes. Two classes or more, see Multiple Classes below.
     *   `hf(name, split='train', text='text', label='label', labels=None, subset=None, revision=None)`: a dataset from the Hugging Face Hub, e.g. `"hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"`.
     *   `csv(path, text='text', label='label', labels=None, sep=',')` and `jsonl(path, text='text', label='label', labels=None)`: local files.
     *   With `pip install "autofit2[dataload]"`, the loaders of [dataload](https://github.com/neospe/dataload) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
@@ -172,7 +173,7 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
     *   **Else (Other Targets, e.g., `custom` or benchmarks with 1 command):**
         *   All commands are concatenated into a single dataset.
         *   Split: **70/30** (Train/Test).
-*   **Custom Commands:** a command is a Python expression over the loaders above and the builtins, so loaders can be filtered, transformed and combined in place. It sees the loaded rows, i.e. `text` and the label already mapped to 0 or 1; select classes with `labels`, and prepare a csv or jsonl file for anything that needs other columns:
+*   **Custom Commands:** a command is a Python expression over the loaders above and the builtins, so loaders can be filtered, transformed and combined in place. It sees the loaded rows, i.e. `text` and the label already mapped to its class; select classes with `labels`, and prepare a csv or jsonl file for anything that needs other columns:
     ```json
     "loader": [
       "[r for r in csv('posts.csv', labels={'spam': 1, 'ham': 0}) if len(r['text']) < 280]",
@@ -184,17 +185,18 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 
 ### Multiple Classes
 
-A target answers one yes/no question, label 1 against label 0. For several classes, train one target per class against all the others (one-vs-rest), with the same data and a different `labels` mapping. The task key names the class:
+A target can have any number of classes; the contrastive fine-tuning pairs texts of the same class and of different classes, and the classifier gives a probability for each class. Name the classes with `labels`, and for a bias evaluation, set the class of harmless texts:
 
 ```json
-{
-  "sports":   {"en": {"base": {...}, "targets": {"all": {"loader": ["hf('some/news', labels={'sports': 1, 'politics': 0, 'tech': 0})"]}}}},
-  "politics": {"en": {"base": {...}, "targets": {"all": {"loader": ["hf('some/news', labels={'sports': 0, 'politics': 1, 'tech': 0})"]}}}},
-  "tech":     {"en": {"base": {...}, "targets": {"all": {"loader": ["hf('some/news', labels={'sports': 0, 'politics': 0, 'tech': 1})"]}}}}
+"all": {
+  "options": {"neutral class": "neither"},
+  "loader": ["hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 'hate', 1: 'offensive', 2: 'neither'})"]
 }
 ```
 
-Saved as `news.json`, this trains `news-sports-en`, `news-politics-en` and `news-tech-en`. A text gets the class with the highest score, or, if texts can belong to several classes, every class above a threshold. Each `all` target fine-tunes its own embedding. Cheaper: fine-tune one embedding, then train a `custom` target per class on it with `"train embedding": false` (a second job, as `all` and `custom` cannot be combined); each class then only adds a classifier, and all of them are served from one ONNX export with `autofit2-export --heads`. Classes can be added later without retraining the others.
+The model card lists the classes; F1 is the macro F1 (the mean over classes), and the bias evaluation counts a neutral sentence as flagged if it lands in any other class, with the class in `flagged as`. Without a neutral class, it gives the number of neutral sentences per class.
+
+For texts that can belong to several classes at once, train one target per class against all the others (one-vs-rest) instead, e.g. as task keys `sports`, `politics` and `tech` with `labels={'sports': 1, 'politics': 0, 'tech': 0}` and so on, and keep every class whose score passes a threshold. Cheaper than an `all` target per class, which fine-tunes an embedding each: fine-tune one embedding, then train a `custom` target per class on it with `"train embedding": false` (a second job, as `all` and `custom` cannot be combined); each class only adds a classifier, served from the same ONNX export with `autofit2-export --heads`, and classes can be added later without retraining the others.
 
 ## Configuration Example
 
