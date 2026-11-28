@@ -23,6 +23,12 @@ curl -O https://raw.githubusercontent.com/neospe/autofit2/master/examples/demo.j
 autofit2 demo.json
 ```
 
+pip puts the `autofit2`, `autofit2-export` and `autofit2-serve` commands into the active environment, so use a virtual environment (`python -m venv .venv && . .venv/bin/activate`), or install them as a tool with [uv](https://docs.astral.sh/uv/), in an environment of their own with the commands on your `PATH`:
+
+```bash
+uv tool install "autofit2[onnx]"   # add dataload as well: "autofit2[onnx,dataload]"
+```
+
 Runs on CUDA, Apple silicon (MPS) or CPU; about 12 minutes on an M1. The dataset and the base model (`all-MiniLM-L6-v2`) are downloaded from the Hugging Face Hub on the first run. From a clone: `pip install -e .`, then `autofit2 examples/demo.json` works the same way (copy the config first, it is moved after the run).
 
 Output:
@@ -43,7 +49,7 @@ docker run --rm -v "$PWD":/service autofit2 autofit2 demo.json
 Export the embedding to ONNX and the classifier to a weight file, then serve them over HTTP:
 
 ```bash
-pip install "autofit2[onnx]"
+pip install "autofit2[onnx]"  # or: uv tool install "autofit2[onnx]"
 autofit2-export models-in/demo-mod-en onnx/demo-mod-en models-in/demo-mod-en.joblib
 docker build -f packaging/Dockerfile.serve -t autofit2-serve .  # in a clone of this repository
 docker run --rm -p 8080:8080 -v "$PWD/onnx":/models:ro autofit2-serve
@@ -152,7 +158,7 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 ```
 
 *   **Command Definition:** Each command must return a list of dictionaries with keys `text` and `label`. Commands can be raw loader functions or wrapped transformations (e.g., list comprehensions, lambdas).
-*   **Built-in Loaders:** `labels` maps the dataset's labels to 0 and 1; texts with other labels are left out.
+*   **Built-in Loaders:** `labels` maps the dataset's labels to 0 and 1, which merges classes (`{0: 1, 1: 1, 2: 0}`) or selects them: texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the labels have to be 0 and 1 already. Targets are binary; for more classes, train one target per class against the rest.
     *   `hf(name, split='train', text='text', label='label', labels=None, subset=None, revision=None)`: a dataset from the Hugging Face Hub, e.g. `"hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"`.
     *   `csv(path, text='text', label='label', labels=None, sep=',')` and `jsonl(path, text='text', label='label', labels=None)`: local files.
     *   With `pip install "autofit2[dataload]"`, the loaders of [dataload](https://github.com/neospe/dataload) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
