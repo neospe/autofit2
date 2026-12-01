@@ -137,15 +137,17 @@ def fit_embedding(base_model_file, x, y, data_ratio):
 
 
 def attention_maps(model, features):
-    """attention maps of all layers, L x B x H x S x S; needs eager attention, the fused kernels return none"""
+    """attention maps averaged over layers and heads, B x S x S, without stacking all layers (L x B x H x S x S is
+    several GB for 512-token models); needs eager attention, the fused kernels return none"""
     transformer = model[0].auto_model
     if transformer.config._attn_implementation != 'eager':
         transformer.set_attn_implementation('eager')
-    return torch.stack(transformer(**features, output_attentions=True).attentions)
+    layers = transformer(**features, output_attentions=True).attentions
+    return sum(layer.mean(1) for layer in layers) / len(layers)
 
 
 @torch.no_grad()
-def received_by_word(model, texts, batch_size=32):
+def received_by_word(model, texts, batch_size=16):
     """mean share of the attention that each word (lowercased) receives in a text: mean over layers, heads and query
     tokens, normalized over the non-special tokens; and the number of occurrences"""
     model.eval()
@@ -156,9 +158,8 @@ def received_by_word(model, texts, batch_size=32):
                               return_offsets_mapping=True, return_special_tokens_mask=True)
         offsets, special = enc.pop('offset_mapping'), enc.pop('special_tokens_mask')
         features = {k: v.to(model.device) for k, v in enc.items()}
-        attentions = attention_maps(model, features)  # L x B x H x S x S
+        a = attention_maps(model, features)  # B x S x S
         mask = features['attention_mask'].float()
-        a = attentions.mean((0, 2))  # B x S x S
         received = ((a * mask[:, :, None]).sum(1) / mask.sum(1, keepdim=True)).cpu()
         received = received * ((mask.cpu() > 0) & (special == 0))
         received = received / received.sum(1, keepdim=True).clamp_min(1e-12)
@@ -213,8 +214,7 @@ def received_share(model, text, term):
                           return_offsets_mapping=True, return_special_tokens_mask=True)
     offsets, special = enc.pop('offset_mapping')[0], enc.pop('special_tokens_mask')[0]
     features = {k: v.to(model.device) for k, v in enc.items()}
-    attentions = attention_maps(model, features)  # L x 1 x H x S x S
-    received = attentions[:, 0].mean((0, 1, 2)).cpu() * (special == 0)  # S, attention received per key token
+    received = attention_maps(model, features)[0].mean(0).cpu() * (special == 0)  # S, attention received per key token
     in_term = torch.tensor([a < end and b > start and b > a for a, b in offsets.tolist()])
     return float(received[in_term].sum() / received.sum().clamp_min(1e-12))
 
