@@ -42,6 +42,7 @@ MASK_CANDIDATES = 50  # shortcut masking: words with the largest attention growt
 MASK_MIN_COUNT = 10  # minimum occurrences of a word in the detection sample
 MASK_MIN_GROWTH = 1.2  # minimum attention growth; below it, the ranking is noise (function words) on small samples
 DETECT_SAMPLE = 3000  # training texts used for detection
+LIST_PREFIX = 4  # a word that begins with a listed word of at least this many letters counts as listed
 WORD = re.compile(r"[\w'#@-]+")
 
 
@@ -191,7 +192,10 @@ def detect_shortcuts(model, base_model, texts, whitelist, identity):
     shares_base, _ = received_by_word(base_model, texts)
     growth = {w: shares[w] / shares_base[w] for w in shares if counts[w] >= MASK_MIN_COUNT and shares_base.get(w)}
     candidates = [w for w in sorted(growth, key=growth.get, reverse=True)[:MASK_CANDIDATES] if growth[w] >= MASK_MIN_GROWTH]
-    listed = lambda w: w in whitelist or (w.endswith('s') and w[:-1] in whitelist) or (w.endswith('es') and w[:-2] in whitelist)
+    # a listed word, or one that begins with a listed word of at least LIST_PREFIX letters (inflection, compounds:
+    # 'lort' covers 'lorte' and 'lortet'); shorter listed words with a plural s or es
+    listed = lambda w: (w in whitelist or any(w[:k] in whitelist for k in range(LIST_PREFIX, len(w)))
+                        or (w.endswith('s') and w[:-1] in whitelist) or (w.endswith('es') and w[:-2] in whitelist))
     legitimate = [w for w in candidates if w not in identity and listed(w)]
     return {'masked': [w for w in candidates if w not in legitimate], 'kept (in wordlists)': legitimate,
             'attention growth': {w: round(growth[w], 3) for w in candidates}}
