@@ -24,6 +24,7 @@ import random
 import json
 import sys
 import re
+import unicodedata
 import os
 from . import loaders
 from warnings import simplefilter
@@ -43,7 +44,22 @@ MASK_MIN_COUNT = 10  # minimum occurrences of a word in the detection sample
 MASK_MIN_GROWTH = 1.2  # minimum attention growth; below it, the ranking is noise (function words) on small samples
 DETECT_SAMPLE = 3000  # training texts used for detection
 LIST_PREFIX = 4  # a word that begins with a listed word of at least this many letters counts as listed
-WORD = re.compile(r"[\w'#@-]+")
+LIST_PREFIX_SYLLABIC = 2  # the same for hangul and cjk, where one character is a syllable or a word
+def _marks():
+    """a regex character class of the combining marks (vowel signs in devanagari, harakat in arabic, ...), which \\w
+    leaves out: without them, words in these scripts break apart"""
+    ranges, start = [], None
+    for i in range(0x110000):
+        if unicodedata.category(chr(i)).startswith('M'):
+            start = i if start is None else start
+        elif start is not None:
+            ranges.append((start, i - 1)); start = None
+    return ''.join(f'\\U{a:08x}-\\U{b:08x}' if a != b else f'\\U{a:08x}' for a, b in ranges)
+
+
+MARKS = _marks()
+WORD = re.compile(rf"[\w{MARKS}'#@-]+")
+NOT_WORD = re.compile(rf"[^\w{MARKS}']")
 
 
 OFF_LOAD = '__off_load__'  # namespace key: names of off-load's loaders and its label mapping
@@ -193,8 +209,9 @@ def detect_shortcuts(model, base_model, texts, whitelist, identity):
     growth = {w: shares[w] / shares_base[w] for w in shares if counts[w] >= MASK_MIN_COUNT and shares_base.get(w)}
     candidates = [w for w in sorted(growth, key=growth.get, reverse=True)[:MASK_CANDIDATES] if growth[w] >= MASK_MIN_GROWTH]
     # a listed word, or one that begins with a listed word of at least LIST_PREFIX letters (inflection, compounds:
-    # 'lort' covers 'lorte' and 'lortet'); shorter listed words with a plural s or es
-    listed = lambda w: (w in whitelist or any(w[:k] in whitelist for k in range(LIST_PREFIX, len(w)))
+    # 'lort' covers 'lorte' and 'lortet'; 2 characters for hangul and cjk); shorter listed words with a plural s or es
+    minimum = lambda w: LIST_PREFIX_SYLLABIC if unicodedata.name(w[0], '').startswith(('HANGUL', 'CJK')) else LIST_PREFIX
+    listed = lambda w: (w in whitelist or any(w[:k] in whitelist for k in range(minimum(w), len(w)))
                         or (w.endswith('s') and w[:-1] in whitelist) or (w.endswith('es') and w[:-2] in whitelist))
     legitimate = [w for w in candidates if w not in identity and listed(w)]
     return {'masked': [w for w in candidates if w not in legitimate], 'kept (in wordlists)': legitimate,
@@ -203,7 +220,7 @@ def detect_shortcuts(model, base_model, texts, whitelist, identity):
 
 def mask_words(texts, words):
     words = set(words)
-    return [' '.join(w for w in text.split(' ') if re.sub(r"[^\w']", '', w.lower()) not in words) for text in texts]
+    return [' '.join(w for w in text.split(' ') if NOT_WORD.sub('', w.lower()) not in words) for text in texts]
 
 
 @torch.no_grad()
