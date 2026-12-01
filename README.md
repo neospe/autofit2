@@ -162,7 +162,7 @@ The `"loader"` field defines how data is ingested and transformed. It expects a 
 *   **Built-in Loaders:** `labels` maps the dataset's labels to classes, ints or strings: it names them (`{0: 'hate', 1: 'offensive', 2: 'neither'}`), merges them (`{0: 1, 1: 1, 2: 0}`) or selects them, as texts with labels missing from the mapping are left out (`{'negative': 1, 'positive': 0}` drops `neutral`). Without `labels`, the dataset's labels are the classes. Two classes or more, see Multiple Classes below.
     *   `hf(name, split='train', text='text', label='label', labels=None, subset=None, revision=None)`: a dataset from the Hugging Face Hub, e.g. `"hf('tdavidson/hate_speech_offensive', text='tweet', label='class', labels={0: 1, 1: 1, 2: 0})"`.
     *   `csv(path, text='text', label='label', labels=None, sep=',')` and `jsonl(path, text='text', label='label', labels=None)`: local files.
-    *   With `pip install "autofit2[off-load]"`, the loaders of [off-load](https://github.com/neospe/off-load) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well, with their label names mapped to 0 and 1.
+    *   With `pip install "autofit2[off-load]"`, the loaders of [off-load](https://github.com/neospe/off-load) for moderation corpora (e.g. `en_hate1()`, `el_offense20()`) are available as well. Their label names (`OFF`, `neither`, ...) are mapped to 0 and 1 after the whole entry is evaluated, so a comprehension around one still sees the dataset's own labels: `"[{'text': item['text'], 'label': int(item['label'] == 'HOF')} for item in hasoc2020('de')]"`. Labels outside off-load's mapping are left as they are.
 *   **Data Splitting Logic:**
     *   **If 2 commands AND target != `all`:**
         *   Command 1 → Training Data

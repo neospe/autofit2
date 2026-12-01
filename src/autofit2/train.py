@@ -12,7 +12,7 @@ from torch import manual_seed
 from datetime import datetime
 from collections import defaultdict
 from joblib import dump, load
-import functools
+import ast
 import tempfile
 import shutil
 from pathlib import Path
@@ -45,30 +45,23 @@ DETECT_SAMPLE = 3000  # training texts used for detection
 WORD = re.compile(r"[\w'#@-]+")
 
 
-def binary_labels(loader, mapping):
-    """an off-load loader whose label names (e.g. 'OFF', 'neither') are mapped to 0 and 1"""
-    @functools.wraps(loader)
-    def wrapped(*args, **kwargs):
-        data = loader(*args, **kwargs)
-        if isinstance(data, list):
-            data = [{**item, 'label': mapping[item['label']]} if isinstance(item, dict) and 'label' in item else item
-                    for item in data]
-        return data
-    return wrapped
+OFF_LOAD = '__off_load__'  # namespace key: names of off-load's loaders and its label mapping
 
 
 def loader_namespace():
     """names the "loader" entries of a config can use: hf(), csv(), jsonl(), and off-load's loaders if installed
-    (pip install autofit2[off-load]), with their labels mapped to 0 and 1"""
+    (pip install autofit2[off-load])"""
     namespace = {}
     try:
         import off_load.loader  # set DATALAKE_ADDR to load from the data lake
         from off_load.preproc import MAPPING_BINARYCLASS
-        mapping = {0: 0, 1: 1, **MAPPING_BINARYCLASS}
+        names = set()
         for k, v in vars(off_load.loader).items():
             if not k.startswith('_'):
-                is_loader = callable(v) and getattr(v, '__module__', None) == 'off_load.loader'
-                namespace[k] = binary_labels(v, mapping) if is_loader else v
+                namespace[k] = v
+                if callable(v) and getattr(v, '__module__', None) == 'off_load.loader':
+                    names.add(k)
+        namespace[OFF_LOAD] = (frozenset(names), {0: 0, 1: 1, **MAPPING_BINARYCLASS})
     except ImportError:
         pass
     namespace.update(hf=loaders.hf, csv=loaders.csv, jsonl=loaders.jsonl)
@@ -85,9 +78,16 @@ def scores(clf, y_true, y_pred):
 def load_data(loader, namespace):
     """data from one "loader" entry, e.g. "hf('tdavidson/hate_speech_offensive', ...)" or "en_hate1()" """
     try:
-        return list(eval(loader, namespace))
+        data = list(eval(loader, namespace))
     except NameError as e:
         sys.exit(f'loader {loader!r}: {e} (loaders from off-load need pip install autofit2[off-load])')
+    # off-load's label names ('OFF', 'neither', ...) are mapped to 0 and 1 once the whole entry is evaluated, so a
+    # comprehension around an off-load loader still sees the dataset's own labels
+    names, mapping = namespace.get(OFF_LOAD, ((), {}))
+    if names and any(isinstance(n, ast.Name) and n.id in names for n in ast.walk(ast.parse(loader, mode='eval'))):
+        data = [{**item, 'label': mapping.get(item['label'], item['label'])}
+                if isinstance(item, dict) and 'label' in item else item for item in data]
+    return data
 
 
 def set_seed(seed):
