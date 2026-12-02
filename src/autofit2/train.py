@@ -7,6 +7,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.linear_model import LogisticRegression
 from sentence_transformers import SentenceTransformer, SentenceTransformerTrainer, SentenceTransformerTrainingArguments
 from sentence_transformers.sentence_transformer.losses import CosineSimilarityLoss
+from sentence_transformers.base.sampler import DefaultBatchSampler
 from datasets import Dataset
 from torch import manual_seed
 from datetime import datetime
@@ -136,6 +137,35 @@ def sentence_pairs_generation(sentences, labels, pairs):
         # return a 2-tuple of our sentence pairs and labels
     return (pairs)
 
+class LengthGroupedBatchSampler(DefaultBatchSampler):
+    """batches of pairs of similar length: a batch is padded to its longest text, so a few long texts among short
+    ones make every batch expensive. Shuffled pairs are sorted by length in chunks of 50 batches and the batches are
+    shuffled again, so batches stay random but padding is close to the real length"""
+
+    def __init__(self, dataset, batch_size, drop_last, valid_label_columns=None, generator=None, seed=0):
+        super().__init__(dataset, batch_size=batch_size, drop_last=drop_last, valid_label_columns=valid_label_columns,
+                         generator=generator, seed=seed)
+        self.lengths = np.maximum([len(s) for s in dataset['sentence1']], [len(s) for s in dataset['sentence2']])
+
+    def __iter__(self):
+        rng = np.random.default_rng(self.seed + self.epoch)
+        order = rng.permutation(len(self.lengths))
+        chunk = self.batch_size * 50
+        batches = []
+        for i in range(0, len(order), chunk):
+            part = order[i:i+chunk]
+            part = part[np.argsort(-self.lengths[part], kind='stable')]
+            batches += [part[j:j+self.batch_size].tolist() for j in range(0, len(part), self.batch_size)]
+        if self.drop_last:
+            batches = [b for b in batches if len(b) == self.batch_size]
+        for k in rng.permutation(len(batches)):
+            yield batches[k]
+
+    def __len__(self):
+        n = len(self.lengths)
+        return n // self.batch_size if self.drop_last else -(-n // self.batch_size)
+
+
 def fit_embedding(base_model_file, x, y, data_ratio):
     """contrastive fine-tuning on sentence pairs"""
     examples = []
@@ -148,7 +178,8 @@ def fit_embedding(base_model_file, x, y, data_ratio):
     with tempfile.TemporaryDirectory() as tmp:  # no checkpoints are kept, the model is saved by the caller
         args = SentenceTransformerTrainingArguments(
             output_dir=tmp, num_train_epochs=EPOCHS, per_device_train_batch_size=16, learning_rate=2e-5,
-            weight_decay=0.01, warmup_steps=10, save_strategy='no', report_to='none', seed=0)
+            weight_decay=0.01, warmup_steps=10, save_strategy='no', report_to='none', seed=0,
+            batch_sampler=LengthGroupedBatchSampler)
         SentenceTransformerTrainer(model=model, args=args, train_dataset=pairs, loss=CosineSimilarityLoss(model)).train()
     return model
 
