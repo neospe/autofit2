@@ -574,9 +574,7 @@ def main(argv=None):
                         model_card['model info']['classes'] = clf.classes_.tolist()
                         model_card['model info']['emissions'] = emissions
                         model_card.setdefault('benchmarks', {})['Self-consistency'] = {'scores': self_consistency}
-                        model_card['bias'] = bias
-                        if shortcuts:
-                            model_card['shortcut masking'] = shortcuts
+                        model_card['bias'] = bias  # masked words stay out of the card (often slurs), they are only printed
 
                     # save model card
                     with open(str(OUTPUT_FILE)+'.json', 'w', encoding='utf-8') as f:
