@@ -276,3 +276,4 @@ You can specify multiple finetuning targets. Each target defines a dataset and t
 - Uses the full dataset for training.
 - No explicit evaluation—this is for production-grade finetuning.
 
+Published on PyPI: [autofit2](https://pypi.org/project/autofit2/)
