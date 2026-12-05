@@ -119,17 +119,19 @@ def sentence_pairs_generation(sentences, labels, pairs):
 
     numClassesList = np.unique(labels)
     idx = [np.where(labels == i)[0] for i in numClassesList]
+    negIdxs = [np.where(labels != i)[0] for i in numClassesList]  # once per class, not once per sentence
 
-    for idxA in range(len(sentences)):      
+    for idxA in range(len(sentences)):
         currentSentence = sentences[idxA]
         label = labels[idxA]
-        idxB = np.random.choice(idx[np.where(numClassesList==label)[0][0]])
+        c = np.where(numClassesList==label)[0][0]
+        idxB = np.random.choice(idx[c])
         posSentence = sentences[idxB]
             # prepare a positive pair and update the sentences and labels
             # lists, respectively
         pairs.append((currentSentence, posSentence, 1.0))
 
-        negIdx = np.where(labels != label)[0]
+        negIdx = negIdxs[c]
         negSentence = sentences[np.random.choice(negIdx)]
             # prepare a negative pair of sentences and update our lists
         pairs.append((currentSentence, negSentence, 0.0))
@@ -170,7 +172,9 @@ def fit_embedding(base_model_file, x, y, data_ratio):
     """contrastive fine-tuning on sentence pairs"""
     examples = []
     for _ in range(5):
-        examples = sentence_pairs_generation(np.array(x), np.array(y), examples)
+        # dtype=object: a numpy string array has the width of the longest text for every row (4 bytes per char),
+        # 740k texts with one of 20k chars would take 57 GB
+        examples = sentence_pairs_generation(np.array(x, dtype=object), np.array(y), examples)
     examples = examples[:int(len(examples)*data_ratio)]  # use only part of the data for embedding fine-tuning
     pairs = Dataset.from_dict({'sentence1': [a for a, _, _ in examples], 'sentence2': [b for _, b, _ in examples],
                                'label': [label for _, _, label in examples]})
