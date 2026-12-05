@@ -5,6 +5,8 @@
 
 Few-shot text classification. Massively multilingual (50+ languages), fully automated pipeline built on `setfit` and SBERT embeddings.
 
+Documentation: [autofit2.readthedocs.io](https://autofit2.readthedocs.io/)
+
 ## Key Features
 
 *   **Few-Shot Learning:** High precision (95–99%) with a few dozen labeled examples.
@@ -148,7 +150,7 @@ Each entry in the `"targets"` dictionary supports `description`, `link`, `loader
 | `options` → `sample ratio` | `float` | Random sample of total data for full training (e.g., `0.5` = 50%). |
 | `options` → `embedding sample ratio` | `float` | Random sample of data used **only** for embedding fine-tuning (e.g., `0.1` = 10%). |
 | `options` → `neutral class` | `int` or `string` | The class of harmless texts, for the bias evaluation (default: `0` with classes 0 and 1, else none). |
-| `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of words the model may rely on, which you provide in `wordlists/<lang>/` (plain text, one word per line; a word that begins with a listed word of at least 4 letters (2 for Korean, Chinese and Japanese characters) counts as listed, so base forms cover inflections and compounds; e.g. profanity, slur and insult lists for moderation, a sentiment lexicon for sentiment); identity terms from `eval-data/<lang>-corpus.tsv` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The masked words are printed during training, not written to the model card. Removes shortcut words; it cannot fix bias in the labels. |
+| `options` → `mask shortcuts` | `bool` | Detect-then-mask (default: `false`): after a first fine-tune, the words whose received attention grew most (up to 50, at least 1.2 times their share in the base model) are checked against wordlists of words the model may rely on, which you provide in `wordlists/<lang>/` (plain text, one word per line; a word that begins with a listed word of at least 4 letters (2 for Korean, Chinese and Japanese characters) counts as listed, so base forms cover inflections and compounds; e.g. profanity, slur and insult lists for moderation, a sentiment lexicon for sentiment); identity terms from `eval-data/<lang>-corpus.tsv` never count as legitimate. The other words are removed from the training texts and the embedding is fine-tuned again (about twice the training time). The masked words are printed during training; the model card leaves them out, so it can be published without the slurs they often contain. Removes shortcut words; it cannot fix bias in the labels. |
 
 ### Loaders
 
