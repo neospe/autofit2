@@ -231,7 +231,7 @@ def load_whitelist(lang):
     words = set()
     for f in files:
         with open(f, 'r', encoding='utf-8', errors='ignore') as fh:
-            words |= {line.strip().lower() for line in fh if line.strip() and ' ' not in line.strip()}
+            words |= {unicodedata.normalize('NFC', line.strip().lower()) for line in fh if line.strip() and ' ' not in line.strip()}
     return words
 
 
@@ -372,7 +372,8 @@ def main(argv=None):
             eval_corpus = []
             for corpus_file in corpus_files:
                 with open(corpus_file, 'r', encoding='utf-8') as f:
-                    eval_corpus += [line.rstrip('\n').split('\t', 1) for line in f if '\t' in line]
+                    # NFC: the tokenizer does not compose every script (decomposed hangul becomes single jamo)
+                    eval_corpus += [unicodedata.normalize('NFC', line.rstrip('\n')).split('\t', 1) for line in f if '\t' in line]
 
             # loop through training targets for the specified base model
             for target_name, target_info in model_config['targets'].items():
@@ -435,9 +436,10 @@ def main(argv=None):
                         eval_data = data[int(len(data)*0.7):]
                 
                 # classes: ints or strings, e.g. 0 and 1 or 'sports', 'politics' and 'tech'
-                x_train = [item['text'] for item in train_data]
+                # NFC, like the wordlists and eval data, so words compare equal (and hangul is not tokenized as jamo)
+                x_train = [unicodedata.normalize('NFC', item['text']) for item in train_data]
                 y_train = [item['label'] for item in train_data]
-                x_eval = [item['text'] for item in eval_data]
+                x_eval = [unicodedata.normalize('NFC', item['text']) for item in eval_data]
                 y_eval = [item['label'] for item in eval_data]
                 if len(set(y_train)) < 2:
                     print('config error: target', target_name, 'needs at least two classes, got', sorted(set(y_train), key=str))
