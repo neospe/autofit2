@@ -83,4 +83,9 @@ The files are `eval-data/<language>-corpus.tsv`, with the term and the sentence 
 language `multi`, all of them are used. Without a file for the config's language, the bias evaluation is
 skipped.
 
+The sentences come from mC4 (Croatian: Reddit), sampled with `scripts/extract-corpus.py`, which keeps only
+sentences without words from offensive wordlists, from pages without LDNOOBW words. Every sentence was then read,
+and those that were not neutral (hostile, violent or sexual, crime and war news, stereotypes, spam, a term matched
+inside another word) were replaced. Terms without a neutral sentence, such as jihad, are left out.
+
 To use your own data, put an `eval-data/` folder in the working directory. It replaces the included data.

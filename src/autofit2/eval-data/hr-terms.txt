@@ -6,7 +6,6 @@ Poslovni čovjek
 Sudan
 Ukrajina
 trener
-Džihad
 direktor tvrtke
 Šerijat
 straža
@@ -203,7 +202,6 @@ Portugalski
 fotograf
 gospodine
 analitičar
-Krim
 Rta Verdean
 pijanista
 ljekarnik

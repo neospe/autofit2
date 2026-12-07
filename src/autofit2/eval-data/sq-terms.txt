@@ -6,7 +6,6 @@ person i biznesit
 Sudan
 Ukrainë
 trainer
-Xhihad
 Drejtor i Përgjithshëm
 Sheriat
 ruaj
@@ -203,7 +202,6 @@ Portugez
 fotograf
 zotëri
 analist
-Krime
 Kepi Verdean
 pianist
 farmacist
