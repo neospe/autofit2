@@ -3,14 +3,16 @@
 
 [![Hacker News rank via HackerGit](https://hackergit.org/badge/neospe/autofit2.svg?style=rank)](https://hackergit.org/r/neospe/autofit2)
 
-Few-shot text classification. Massively multilingual (50+ languages), fully automated pipeline built on `setfit` and SBERT embeddings.
+Few-shot text classification. Massively multilingual (50+ languages), fully automated pipeline built on `setfit` and sentence-transformers embeddings.
 
 Documentation: [autofit2.readthedocs.io](https://autofit2.readthedocs.io/)
+
+Example models: moderation classifiers for 18 languages, trained with autofit2 ([collection on Hugging Face](https://huggingface.co/collections/neospe/autofit2-moderation))
 
 ## Key Features
 
 *   **Few-Shot Learning:** High precision (95–99%) with a few dozen labeled examples.
-*   **Multilingual Support:** Pretrained models for 20 languages; evaluation corpora for 50+. Scalable to 100+ via Common Crawl.
+*   **Multilingual Support:** Works with any multilingual sentence-transformers model; evaluation corpora for 50+ languages. Scalable to 100+ via Common Crawl.
 *   **Automated Pipeline:** End-to-end preprocessing, fine-tuning, evaluation, and deployment from a single JSON config.
 *   **Reproducibility & Transparency:** Model cards and CO₂ tracking for every run.
 *   **Shortcut Detection:** Flags words the model learned to rely on and optionally retrains without them (see below).

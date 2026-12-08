@@ -8,6 +8,9 @@ contrastive learning on pairs of texts, the approach of
 produces a model card with benchmark scores, a bias evaluation and CO₂ emissions. Trained models can be
 exported to ONNX and served from a small container.
 
+Example models: moderation classifiers for 18 languages, trained with autofit2
+([collection on Hugging Face](https://huggingface.co/collections/neospe/autofit2-moderation)).
+
 - **Few-shot:** contrastive fine-tuning works with a few dozen labeled examples per class.
 - **Multilingual:** any sentence-transformers model can be the base, e.g. multilingual MiniLM or E5.
   Bias evaluation data for 50 languages is included.
