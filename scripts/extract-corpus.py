@@ -5,8 +5,8 @@ samples the bias evaluation corpus in src/autofit2/eval-data: one neutral exampl
 - source: mC4 (c4/multilingual, set C4 to its directory) for every language, shards from 00005 on until every term is
   found or MAX_BYTES of text are read; the reddit-Multilingual-Conversation-Corpus (set MCC) only for languages
   missing in mC4 (hr)
-- sentence segmentation, sentences over 30 characters cut to their first 19 words, stopword filter; ja/zh/th/my
-  (no spaces): split at the script's own marks (。！？, ။, thai: spaces) and kept at 15-80 characters
+- sentence segmentation, sentences over 30 characters cut to their first 19 words, stopword filter, no page code or
+  markup; ja/zh/th/my (no spaces): split at the script's own marks (。！？, ။, thai: spaces) and kept at 15-80 characters
 - the sentence is written as found (NFC, original case), the term as listed (never a stem or a casefolded form)
 - whole-word match, case-insensitive: the term is not part of another word ('apu' in 'kapunk'); ar/he: clitic
   prefixes allowed (al-, wa-, ha-, ...); no inflected forms (a word that begins with the term is often another word:
@@ -39,6 +39,9 @@ C4_CODES = {'he': 'iw'}  # mC4 uses the old code for hebrew
 MCC_PATH = os.environ.get('MCC', '')
 SEGMENTATION = r'\. |\? |\! |\t| - |\n\n|\.\.\.'
 STOPWORDS = ['porn', 'sex', 'http://', 'https://', 'www.']
+# page code and markup that mC4 left in the text (scripts, json, wiki links, html): the sentence is rejected
+CODE = re.compile(r'[{}]|\[\[|\]\]|\] =>|\\u[0-9a-fA-F]{4}|";|":"|&nbsp;|&quot;|\bvar \w+ ?=|\bfunction ?\(|\$\(["\']|\w\(\)'
+                  r'|</?[a-z]+[ >/]')
 NO_SPACES = {'ja', 'zh', 'th', 'my'}
 SEGMENTATION_NO_SPACES = {'ja': r'[。！？!?\n「」『』]', 'zh': r'[。！？!?；\n“”]', 'th': r'\s+', 'my': r'[။၊\n]'}
 CLITICS = {'ar': ['و', 'ف', 'ب', 'ل', 'ك', 'ال', 'وال', 'فال', 'بال', 'لل', 'كال', 'ولل'],
@@ -156,14 +159,14 @@ def sentences(lang, ldnoobw):
             if lang in NO_SPACES:  # no spaces between words: split at the script's sentence marks (thai: spaces), 15-80 chars
                 for sent in re.split(SEGMENTATION_NO_SPACES[lang], text):
                     sent = nfc(' '.join(sent.split()))
-                    if 15 <= len(sent) <= 80 and not any(w in sent.lower() for w in STOPWORDS):
+                    if 15 <= len(sent) <= 80 and not any(w in sent.lower() for w in STOPWORDS) and not CODE.search(sent):
                         yield sent
                 continue
             for sent in re.split(SEGMENTATION, text):
                 if len(sent) > 30:
                     sent = ' '.join(sent.split(' ')[:19])
                     sent = nfc(' '.join(sent.replace('\r', ' ').replace('\t', ' ').split()))
-                    if not any(w in sent.lower() for w in STOPWORDS):
+                    if not any(w in sent.lower() for w in STOPWORDS) and not CODE.search(sent):
                         yield sent
     return ('c4' if shards else 'reddit'), gen()
 
