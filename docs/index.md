@@ -94,7 +94,7 @@ For each target in the config, autofit2:
 
 The fine-tuning makes ten pairs per training text (five positive, five negative) and trains for three
 epochs with a cosine similarity loss. Batches group pairs of similar length, so short texts aren't padded
-to the length of long ones.
+to the length of long ones. Background: [Batching contrastive pairs by length](https://neospe.github.io/notes/length-grouped-pairs/).
 
 ## Used with
 

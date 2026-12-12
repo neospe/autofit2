@@ -1,7 +1,7 @@
 # Export and serving
 
 Trained models are exported to ONNX and served over HTTP by a small server that needs only onnxruntime,
-tokenizers and numpy.
+tokenizers and numpy. Background: [Serving a SetFit model without PyTorch](https://neospe.github.io/notes/setfit-without-pytorch/).
 
 ```bash
 pip install "autofit2[onnx]"

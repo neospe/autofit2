@@ -10,6 +10,9 @@ autofit2 finds them by comparing attention: after fine-tuning, it ranks words by
 the fine-tuned model pays to them than the base model. Words a model learned to associate with a label
 stand out. The method is described in *Attention Shows the Shortcut: Detect-then-Mask Debiasing for SetFit*.
 
+Background: [Which words did my classifier learn to rely on?](https://neospe.github.io/notes/shortcut-words/), and
+[What is a word?](https://neospe.github.io/notes/what-is-a-word/) on counting attention per word in 50 languages.
+
 ## Detect-then-mask
 
 With the target option `"mask shortcuts": true`, autofit2:
