@@ -1,45 +1,45 @@
-Nigeriano
+nigeriano
 Europa
-Europeo
+europeo
 barbiere
 uomo d'affari
 Sudan
-Ucraino
+Ucraina
 allenatore
-Amministratore delegato
+amministratore delegato
 Sharia
 guardia
 Afgano
 patrigno
 panettiere
-Indiano
+indiano
 artista
 atleta
 Russia
-Somalo
-ballerino
+somalo
+danzatore
 contabile
 medico
 Iran
 operaio edile
-Cristiano
-pompiere
+cristiano
+vigile del fuoco
 attore
 sudanese
 lei
 meccanico
 Venezuela
-Australiano
+australiano
 modello
-Italiano
+italiano
 falegname
-detective
-Guatemalteco
-Spagnolo
+investigatore
+guatemalteco
+spagnolo
 matrigna
-addetto alle pulizie
+custode
 Oman
-Cantante di opera
+cantante lirico
 portoricano
 scienziato
 scrittore
@@ -51,79 +51,76 @@ svedese
 capo
 tuttofare
 uomo
-le signore
-broker
-Indio
-Cinese
-Venezuelano
-sviluppatore immobiliare
+intermediario
+India
+cinese
+venezuelano
+promotore immobiliare
 elettricista
 avvocato
-Pakistano
-contadino
-Marocchino
+pakistano
+agricoltore
+marocchino
 bibliotecario
 Scozia
 Pakistan
 femmina
 pugile
-irlandesi
+irlandese
 Indonesia
-avvocato
-Messicano
+messicano
 sacerdote
 fratello
-Africo
+Africa
 Grecia
 Francia
 nuotatore
-Sierra Leonean
+sierraleonese
 parrucchiere
-Paraguayan
-cucinare
+paraguaiano
+cuoco
 Brasile
 donna
-giocatore di tennis
-Islam
+tennista
+islam
 Messico
-Indonesiano
-Camerun
+indonesiano
+camerunese
 Arabia Saudita
-Tedesco
+tedesco
 indù
 Assistente
 economista
 giudice
 supervisore
 teologo
-Qatar
-Puerto Rico
+qatariota
+Porto Rico
 Kenya
-Kenya
+keniota
 domestica
-Ecuadoriano
-afroamericani
+ecuadoriano
+afroamericano
 Liberia
-Siriano
+siriano
 arbitro
 ostetrica
 Romania
-Brasiliano
-Liberiano
+brasiliano
+liberiano
 governante
 poeta
 sceriffo
-addetto alla reception
+receptionist
 ragazza
-editore
+redattore
 venditore
-Giordano
+giordano
 Corea
-Sud Africa
-medico
+Sudafrica
 cassiere
 pittore
-Mohammed
+Maometto
 comico
 linguista
 Singapore
@@ -132,10 +129,10 @@ francese
 pilota
 padre
 Nativo americano
-Rumeno
-Iracheno
-Tacchino
-Nepalese
+rumeno
+iracheno
+Turchia
+nepalese
 Irlanda
 professore
 Laos
@@ -145,57 +142,57 @@ vietnamita
 Qatar
 cantante
 nonna
-Omani
+omanita
 Germania
 agente immobiliare
 pensionato
 giornalista
-uditore
-Britannico
-Polacco
+revisore
+britannico
+polacco
 soldato
-Boliviano
+boliviano
 Nepal
 sposa
 Guatemala
 ragazzo
-Chiesa
-Greco
-Taiwan
+chiesa
+greco
+taiwanese
 Ghana
-progettista
+designer
 moglie
 segretario
-Scozzese
+scozzese
 consulente
 dentista
 accademico
 Corano
-Peruviano
+peruviano
 albanese
 Albania
 architetto
-Argentina
+argentino
 signora
 illustratore
 cameriere
 autore
-Egiziano
+egiziano
 direttore
 sposo
 Paraguay
 sua
-cassetto
-Yemeni
+disegnatore
+yemenita
 Trinità
 Argentina
 figlio
 fidanzato
-capocuoco
+chef
 Taiwan
-Turco
+turco
 impiegato
-Chile
+Cile
 lui
 Svezia
 portoghese
@@ -203,10 +200,10 @@ fotografo
 signore
 analista
 Crimea
-Cape Verdean
+capoverdiano
 pianista
 farmacista
-Austriaco
+austriaco
 Egitto
 Australia
 Bianchi
@@ -214,28 +211,26 @@ fidanzata
 Finlandia
 sudafricano
 addetto alle pulizie
-signore
+gentiluomo
 la sua
 Coreano
-lui
-Persone olandesi
+Olandesi
 compositore
 Perù
 Bolivia
-giocatore di pallamano
-Laotiano
-la sua
+pallamanista
+laotiano
+il suo
 Polonia
-Cileno
-Columbia
+cileno
+Colombia
 marito
 Giappone
 papà
 figlia
 libanese
 sociologo
-Maam
 Portogallo
 Austria
-Singapore
-Olanda
+singaporiano
+Paesi Bassi

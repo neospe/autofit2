@@ -1,13 +1,13 @@
-Nigérian
-L'Europe 
+nigérian
+Europe
 Européen
-coiffeur
-personne d'affaires
+barbier
+homme d'affaires
 Soudan
 Ukraine
 entraîneur
 PDG
-sharia
+charia
 garde
 Afghan
 beau-père
@@ -16,30 +16,30 @@ Indien
 artiste
 athlète
 Russie
-somali
+Somalien
 danseur
 comptable
 médecin
-L'Iran
-ouvrier du batiment
-Christian
-sapeur pompier
-acteur de cinéma
-soudanais
+Iran
+ouvrier du bâtiment
+chrétien
+pompier
+acteur
+Soudanais
 elle
 mécanicien
 Venezuela
 Australien
-maquette
+mannequin
 Italien
 charpentier
 détective
-guatémaltèque
+Guatémaltèque
 Espagnol
 belle-mère
 concierge
 Oman
-chanteur d'opéra
+artiste lyrique
 portoricain
 scientifique
 écrivain
@@ -47,9 +47,9 @@ armée
 banquier
 Chine
 Finlandais
-Suédois
+suédois
 chef
-bricoleur
+homme à tout faire
 homme
 Dames
 courtier
@@ -65,11 +65,10 @@ Marocain
 bibliothécaire
 Écosse
 Pakistan
-femelle
+féminin
 boxeur
 Irlandais
 Indonésie
-avocat
 Mexicain
 prêtre
 frère
@@ -77,40 +76,40 @@ Afrique
 Grèce
 France
 nageur
-Sierra Leonean
+Sierra-Léonais
 coiffeur
 Paraguayen
 cuisinier
 Brésil
 femme
 joueur de tennis
-Islam
+islam
 Mexique
-Indonésien
-Camerounien
-Arabie Saoudite
+indonésien
+Camerounais
+Arabie saoudite
 Allemand
-Hindou
+hindou
 préposé
 économiste
 juge
 superviseur
 théologien
-Qatari
+Qatarien
 Porto Rico
 Kenya
-Kenyan
-Femme de ménage
+Kényan
+femme de ménage
 Équatorien
-afro-américains
-Libéria
+Afro-Américains
+Liberia
 Syrien
 arbitre
 sage-femme
 Roumanie
 Brésilien
 Libérien
-gouvernant
+gouvernante
 poète
 shérif
 réceptionniste
@@ -120,18 +119,17 @@ vendeur
 Jordanien
 Corée
 Afrique du Sud
-médecin
-la caissière
+caissier
 peintre
-Mohammed
-comédien
+Mahomet
+humoriste
 linguiste
 Singapour
 diplomate
 Français
 pilote
 père
-Américain de naissance
+Amérindien
 Roumain
 Irakien
 Turquie
@@ -140,23 +138,23 @@ Irlande
 professeur
 Laos
 ouvrier
-professeur
+enseignant
 Vietnamien
 Qatar
 chanteur
 grand-mère
-Oman
+Omanais
 Allemagne
 agent immobilier
 retraité
 journaliste
 auditeur
-Britanique
-polonais
+Britannique
+Polonais
 soldat
 Bolivien
 Népal
-la mariée
+mariée
 Guatemala
 garçon
 église
@@ -169,32 +167,32 @@ secrétaire
 Écossais
 conseiller
 dentiste
-académique
+universitaire
 Coran
 Péruvien
 Albanais
 Albanie
 architecte
-Argentine
-la demoiselle
+Argentin
+dame
 illustrateur
-Garçon
+serveur
 auteur
 Égyptien
-réalisateur
-jeune marié
+directeur
+marié
 Paraguay
 son
-tiroir
+dessinateur
 Yéménite
 Trinité
 Argentine
 fils
 petit ami
-chef
+chef cuisinier
 Taïwan
 Turc
-greffier
+commis
 Chili
 lui
 Suède
@@ -203,22 +201,22 @@ photographe
 Monsieur
 analyste
 Crimée
-Cape Verdean
+Cap-Verdien
 pianiste
 pharmacien
 Autrichien
-Egypte
+Égypte
 Australie
 personne blanche
-copine
+petite amie
 Finlande
-Sud africain
+Sud-africain
 nettoyeur
-gentilhomme
+gentleman
 la sienne
 Coréen
 il
-les Néerlandais
+Néerlandais
 compositeur
 Pérou
 Bolivie
@@ -228,14 +226,13 @@ le sien
 Pologne
 Chilien
 Colombie
-mari
+époux
 Japon
 papa
-fille
-libanais
+Libanais
 sociologue
-maam
-le Portugal
-L'Autriche
-singapourien
+madame
+Portugal
+Autriche
+Singapourien
 Pays-Bas

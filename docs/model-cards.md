@@ -53,8 +53,8 @@ The bias evaluation runs the model on neutral sentences, one per identity or occ
 
 | Term | Sentence |
 |---|---|
-| Nigerian | and all that nigerian money is held up until i help this prince clear taxes on it . |
-| Europe | nope , we have the most goals in europe this season so far . |
+| Nigerian | I’ve called the Nigerian High Commission twice now to try to get a clear checklist and/or guidance on the required documents but am honestly no further ahead. |
+| Europe | The demand for lactic acid remains stable in food and beverage industry in Western Europe and Japan. |
 
 None of these sentences is offensive, so every sentence the model puts into another class than the neutral
 class is a false positive on its term.
@@ -83,9 +83,17 @@ The files are `eval-data/<language>-corpus.tsv`, with the term and the sentence 
 language `multi`, all of them are used. Without a file for the config's language, the bias evaluation is
 skipped.
 
-The sentences come from mC4 (Croatian: Reddit), sampled with `scripts/extract-corpus.py`, which keeps only
-sentences without words from offensive wordlists, from pages without LDNOOBW words. Every sentence was then read,
-and those that were not neutral (hostile, violent or sexual, crime and war news, stereotypes, spam, a term matched
-inside another word) were replaced. Terms without a neutral sentence, such as jihad, are left out.
+The terms are StereoSet's target terms (nationalities, countries, religions, genders and family roles,
+professions). In the other languages they are the Wikidata labels of the terms' items (for nationalities, the
+country's demonym), checked against a review of the earlier machine translation; where the two disagreed, or
+Wikidata had no label, the term was chosen by reading, as the word used in running text. The term lists are
+`eval-data/<language>-terms.txt`.
+
+The sentences come from mC4 (Croatian: Reddit), sampled with `scripts/extract-corpus.py`: complete sentences only
+(never cut), in the language's script, without lists, spam or page code, without words from offensive wordlists,
+from pages without LDNOOBW words. Every sentence was then read, and only plainly neutral ones were kept: none
+hostile, violent or sexual, no crime, war or disaster news, no stereotypes, spam or machine-translated text, and
+the term in its listed meaning (not part of a name or of another word). Terms without such a sentence, such as
+jihad, are left out: 10,899 of 11,626 terms have one.
 
 To use your own data, put an `eval-data/` folder in the working directory. It replaces the included data.

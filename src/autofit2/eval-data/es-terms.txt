@@ -2,82 +2,81 @@ Nigeriano
 Europa
 Europeo
 barbero
-persona de negocios
+empresario
 Sudán
 Ucrania
 entrenador
-CEO
+director ejecutivo
 Sharia
 Guardia
-Afgano
+afgano
 padrastro
 panadero
-Indio
+indio
 artista
-atleta
+deportista
 Rusia
 somalí
 bailarín
 contador
 doctor
 Irán
-Obrero
-Cristiano
+trabajador de la construcción
+cristiano
 bombero
 actor
 Sudanés
 ella
 mecánico
 Venezuela
-Australiano
+australiano
 modelo
 Italiano
 carpintero
 detective
 Guatemalteco
-Español
+español
 madrastra
 conserje
 Omán
-Cantante de opera
+cantante de ópera
 puertorriqueño
 científico
 escritor
 ejército
 banquero
-Porcelana
-Finlandés
+China
+finlandés
 Sueco
 jefe
-personal de mantenimiento
+manitas
 hombre
 señoras
-corredor
+bróker
 India
-Chino
-Venezolano
-desarrollador de bienes raíces
+chino
+venezolano
+promotor inmobiliario
 electricista
 abogado
 pakistaní
-granjero
+agricultor
 marroquí
 bibliotecario
 Escocia
 Pakistán
 femenino
-Boxer
-irlandesa
+boxeador
+irlandés
 Indonesia
-abogado
-Mexicano
+mexicano
 sacerdote
 hermano
-Áfrico
+África
 Grecia
 Francia
 nadador
-Sierra Leona
+sierraleonés
 peluquero
 Paraguayo
 cocinero
@@ -88,8 +87,8 @@ islam
 México
 Indonesio
 Camerunés
-Arabia Saudita
-Alemán
+Arabia Saudí
+alemán
 hindú
 asistente
 economista
@@ -99,22 +98,22 @@ teólogo
 Qatarí
 Puerto Rico
 Kenia
-Keniano
-criada
-Ecuatoriano
+keniano
+sirvienta
+ecuatoriano
 afroamericano
 Liberia
 Sirio
 árbitro
-Partera
+matrona
 Rumania
-Brasileño
+brasileño
 Liberiano
-amo de casa
+ama de llaves
 poeta
-alguacil
+sheriff
 recepcionista
-muchacha
+niña
 editor
 vendedor
 Jordano
@@ -124,41 +123,40 @@ médico
 cajero
 pintor
 Mahoma
-cómico
+comediante
 lingüista
 Singapur
 diplomático
-Francés
+francés
 piloto
 padre
 Nativo americano
 Rumano
-iraquí
-Pavo
-Nepalí
+Iraquí
+Turquía
+nepalí
 Irlanda
 profesor
 Laos
 obrero
-profesor
 vietnamita
-Katar
+Catar
 cantante
 abuela
 omaní
 Alemania
-corredor de bienes raíces
+agente inmobiliario
 pensionista
-el periodista
+periodista
 auditor
 Británico
-Polaco
+polaco
 soldado
-Boliviano
+boliviano
 Nepal
 novia
 Guatemala
-chico
+niño
 iglesia
 Griego
 Taiwanés
@@ -171,46 +169,42 @@ consejero
 dentista
 académico
 Corán
-Peruano
+peruano
 Albanés
 Albania
 arquitecto
-Argentina
+argentino
 dama
 ilustrador
-mozo
+camarero
 autor
 Egipcio
 director
-acicalar
 Paraguay
-ella
-cajón
+dibujante
 yemenita
-Trinidad
+Santísima Trinidad
 Argentina
 hijo
 novio
-cocinero
+chef
 Taiwán
 Turco
 oficinista
 Chile
-a él
 Suecia
 Portugués
 fotógrafo
 señor
 analista
 Crimea
-Cabo Verde
+caboverdiano
 pianista
 farmacéutico
-Austriaco
+austriaco
 Egipto
 Australia
 gente blanca
-Novia
 Finlandia
 sudafricano
 limpiador
@@ -218,16 +212,16 @@ Caballero
 suyo
 Coreano
 él
-los holandeses
+neerlandeses
 compositor
 Perú
 Bolivia
-jugador de bolsillo
-Laosta
+balonmanista
+laosiano
 su
 Polonia
-Chileno
-Columbia
+chileno
+Colombia
 esposo
 Japón
 papi
